@@ -1,0 +1,28 @@
+# Ignore everything by default
+*
+
+# But allow traversal into directories
+!*/
+
+# Keep .gitignore itself
+!.gitignore
+
+# Keep these directories
+!calc/**
+!config/**
+!get_data/**
+!jobs/**
+!plot/**
+!utils/**
+
+# Keep these files
+!forecast_dashboard.py
+!README.md
+!README
+
+# Always ignore Python cache and artifacts
+__pycache__/
+*.pyc
+*.pyo
+*.egg-info/
+*jobs/logs/**
