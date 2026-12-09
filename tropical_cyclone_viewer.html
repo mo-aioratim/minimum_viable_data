@@ -25,8 +25,6 @@
     header { text-align: left; }
     h1 { font-size: 1.2rem; font-weight: 500; margin: 0 0 6px; }
     header p { margin: 2px 0; font-size: 0.85rem; line-height: 1.4; }
-    .section-heading { background: var(--navy); color: white; padding: 8px 16px; display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
-    .section-heading button { background: transparent; color: white; border-color: #b7c0e0; }
     .controls { position: sticky; top: 0; z-index: 10; display: grid; grid-template-columns: minmax(240px, 1fr) minmax(0, 2fr); align-items: center; gap: 16px; background: white; padding: 12px 24px; text-align: center; border-bottom: 1px solid #ddd; }
     #initStamp { display: block; color: var(--navy); font-size: 1.05rem; font-weight: bold; margin: 6px 0; }
     #initSlider { display: block; width: 100%; margin: 8px auto; accent-color: var(--navy); }
@@ -42,9 +40,6 @@
     body.collapsed .sidebar { display: none; }
     body.collapsed main { margin-left: 0; }
     body.collapsed #reopen { display: block; }
-    body.high-contrast { background: white; color: black; }
-    body.high-contrast .section-heading, body.high-contrast .experiment h2 { background: black; }
-    body.high-contrast #initStamp, body.high-contrast .status { color: black; }
     dialog { width: 96vw; max-width: none; max-height: 95vh; padding: 12px; }
     dialog::backdrop { background: rgb(0 0 0 / 80%); }
     dialog button { display: block; margin: 0 0 10px auto; }
@@ -68,10 +63,6 @@
   </aside>
   <button id="reopen" type="button">Show cases</button>
   <main>
-    <div class="section-heading">
-      <strong>Forecast initialization viewer</strong>
-      <button id="contrast" type="button" aria-pressed="false">High contrast</button>
-    </div>
     <section class="controls" aria-label="Forecast controls">
       <header>
         <h1>__CASE_TITLE__</h1>
@@ -162,10 +153,6 @@
     slider.addEventListener("input", renderFrame);
     document.getElementById("collapse").addEventListener("click", () => document.body.classList.add("collapsed"));
     document.getElementById("reopen").addEventListener("click", () => document.body.classList.remove("collapsed"));
-    document.getElementById("contrast").addEventListener("click", event => {
-      const enabled = document.body.classList.toggle("high-contrast");
-      event.currentTarget.setAttribute("aria-pressed", String(enabled));
-    });
     document.getElementById("closeZoom").addEventListener("click", () => zoom.close());
     renderFrame();
   </script>

@@ -23,8 +23,10 @@
     .field-link:hover { background: #343a40; }
     .field-link.active { background: var(--navy); color: white; border-left-color: var(--green); font-weight: bold; }
     main { margin-left: var(--sidebar); }
-    .controls { position: sticky; top: 0; z-index: 10; background: white; padding: 16px 24px; text-align: center; border-bottom: 1px solid #ddd; }
-    #frameSlider { display: block; width: min(90%, 1000px); margin: 14px auto; accent-color: var(--navy); }
+    .controls { position: sticky; top: 0; z-index: 10; display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; background: var(--navy); padding: 10px 16px; }
+    .lead-button { background: transparent; color: white; border-color: #b7c0e0; min-width: 80px; }
+    .lead-button:hover { background: rgb(255 255 255 / 15%); }
+    .lead-button.active { background: white; color: var(--navy); border-color: white; font-weight: bold; }
     #emptyState { padding: 24px; }
     .experiment { background: white; margin: 14px; border: 1px solid #d5d9de; }
     .experiment h2 { background: var(--navy); color: white; font-size: 1rem; margin: 0; padding: 9px 14px; }
@@ -56,17 +58,15 @@
     <nav>__FIELD_NAVIGATION__</nav>
     <label class="group" for="initializationSelect">Initialization (UTC)</label>
     <select id="initializationSelect" disabled></select>
-    <p>Choose an initialization, then use the timeline to step through lead times for all experiments together.</p>
+    <p>Choose an initialization, then select a lead-time button to update all experiments together.</p>
     <p>Panels: Control / Experiment / Experiment - Control.</p>
   </aside>
   <button id="reopen" type="button">Show menu</button>
   <main>
-    <section class="controls" aria-label="Forecast controls">
-      <input id="frameSlider" type="range" aria-label="Forecast lead time" min="0" max="0" step="1" value="0" disabled>
-    </section>
+    <section id="leadButtons" class="controls" aria-label="Forecast lead times"></section>
     <p id="emptyState" hidden>No plots found for this field and sample. Generate plots and rebuild the site.</p>
     <div id="experiments"></div>
-    <noscript><p>Enable JavaScript to use the timeline and display plots.</p></noscript>
+    <noscript><p>Enable JavaScript to use the lead-time buttons and display plots.</p></noscript>
     <footer>All times are UTC. Click an image to expand it. Rebuild the site after adding plots.</footer>
   </main>
   <dialog id="zoom" aria-label="Expanded forecast plot">
@@ -75,10 +75,10 @@
   </dialog>
   <script>
     const data = __FORECAST_DATA__;
-    const slider = document.getElementById("frameSlider");
+    const leadButtons = document.getElementById("leadButtons");
     const initializationSelect = document.getElementById("initializationSelect");
     const zoom = document.getElementById("zoom");
-    let leads = [];
+    let selectedLead;
     data.initializations.forEach(init => {
       const option = document.createElement("option");
       option.textContent = init;
@@ -100,21 +100,32 @@
     });
 
     function selectInitialization() {
-      const previousLead = leads[Number(slider.value)];
       const init = initializationSelect.value;
-      leads = [...new Set(rows.flatMap(({run}) => Object.keys(run.frames[init] || {})))]
+      const leads = [...new Set(rows.flatMap(({run}) => Object.keys(run.frames[init] || {})))]
         .sort((a, b) => Number(a) - Number(b));
-      slider.max = Math.max(0, leads.length - 1);
-      slider.value = Math.max(0, leads.indexOf(previousLead));
-      slider.disabled = leads.length < 2;
+      selectedLead = leads.includes(selectedLead) ? selectedLead : leads[0];
+      leadButtons.replaceChildren();
+      leads.forEach(lead => {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "lead-button";
+        button.dataset.lead = lead;
+        button.textContent = `T+${Number(lead)} h`;
+        button.addEventListener("click", () => { selectedLead = lead; renderFrame(); });
+        leadButtons.append(button);
+      });
       document.getElementById("emptyState").hidden = leads.length > 0;
       renderFrame();
     }
 
     function renderFrame() {
-      const index = Number(slider.value);
       const init = initializationSelect.value;
-      const lead = leads[index];
+      const lead = selectedLead;
+      for (const button of leadButtons.children) {
+        const active = button.dataset.lead === lead;
+        button.classList.toggle("active", active);
+        button.setAttribute("aria-pressed", String(active));
+      }
       const frameFor = run => run.frames[init]?.[lead];
       rows.forEach(({run, content}) => {
         const status = document.createElement("p");
@@ -154,7 +165,6 @@
     }
 
     initializationSelect.addEventListener("change", selectInitialization);
-    slider.addEventListener("input", renderFrame);
     document.getElementById("collapse").addEventListener("click", () => document.body.classList.add("collapsed"));
     document.getElementById("reopen").addEventListener("click", () => document.body.classList.remove("collapsed"));
     document.getElementById("closeZoom").addEventListener("click", () => zoom.close());
