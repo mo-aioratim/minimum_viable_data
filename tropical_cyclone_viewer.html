@@ -22,18 +22,14 @@
     .case-link:hover { background: #343a40; }
     .case-link.active { background: var(--navy); color: white; border-left-color: var(--green); font-weight: bold; }
     main { margin-left: var(--sidebar); }
-    header { background: #e9ecef; padding: 18px 24px; }
-    h1 { font-size: 1.8rem; font-weight: 500; margin: 0 0 8px; }
-    header p { margin: 4px 0; line-height: 1.5; }
+    header { text-align: left; }
+    h1 { font-size: 1.2rem; font-weight: 500; margin: 0 0 6px; }
+    header p { margin: 2px 0; font-size: 0.85rem; line-height: 1.4; }
     .section-heading { background: var(--navy); color: white; padding: 8px 16px; display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
     .section-heading button { background: transparent; color: white; border-color: #b7c0e0; }
-    .controls { background: white; padding: 16px 24px; text-align: center; border-bottom: 1px solid #ddd; }
-    #initStamp { display: block; color: var(--navy); font-size: 1.15rem; font-weight: bold; margin: 10px 0; }
-    #initSlider { display: block; width: min(90%, 1000px); margin: 14px auto; accent-color: var(--navy); }
-    .buttons { display: flex; justify-content: center; gap: 8px; flex-wrap: wrap; }
-    .range-labels { display: flex; justify-content: space-between; width: min(90%, 1000px); margin: auto; font-size: 0.85rem; }
-    #progress { width: min(90%, 1000px); height: 12px; accent-color: var(--green); }
-    #frameStamp, #loadingStamp { margin: 8px 0; font-size: 0.9rem; }
+    .controls { position: sticky; top: 0; z-index: 10; display: grid; grid-template-columns: minmax(240px, 1fr) minmax(0, 2fr); align-items: center; gap: 16px; background: white; padding: 12px 24px; text-align: center; border-bottom: 1px solid #ddd; }
+    #initStamp { display: block; color: var(--navy); font-size: 1.05rem; font-weight: bold; margin: 6px 0; }
+    #initSlider { display: block; width: 100%; margin: 8px auto; accent-color: var(--navy); }
     #emptyState { padding: 24px; }
     .experiment { background: white; margin: 14px; border: 1px solid #d5d9de; }
     .experiment h2 { background: var(--navy); color: white; font-size: 1rem; margin: 0; padding: 9px 14px; }
@@ -42,12 +38,11 @@
     .status { padding: 12px; color: #555; }
     .error { color: #9c2a15; background: #fff3e0; }
     footer { padding: 16px 24px; color: #555; font-size: 0.85rem; }
-    #reopen { display: none; position: fixed; top: 8px; left: 0; z-index: 2; background: var(--navy); color: white; }
+    #reopen { display: none; position: fixed; top: 8px; left: 0; z-index: 20; background: var(--navy); color: white; }
     body.collapsed .sidebar { display: none; }
     body.collapsed main { margin-left: 0; }
     body.collapsed #reopen { display: block; }
     body.high-contrast { background: white; color: black; }
-    body.high-contrast header { background: white; border-bottom: 2px solid black; }
     body.high-contrast .section-heading, body.high-contrast .experiment h2 { background: black; }
     body.high-contrast #initStamp, body.high-contrast .status { color: black; }
     dialog { width: 96vw; max-width: none; max-height: 95vh; padding: 12px; }
@@ -57,8 +52,7 @@
     @media (max-width: 760px) {
       .sidebar { position: static; width: 100%; }
       main { margin-left: 0; }
-      .range-labels { font-size: 0.7rem; }
-      header { padding: 16px; }
+      .controls { grid-template-columns: 1fr; padding: 12px 16px; gap: 10px; }
       .experiment { margin: 10px 0; }
     }
   </style>
@@ -74,28 +68,20 @@
   </aside>
   <button id="reopen" type="button">Show cases</button>
   <main>
-    <header>
-      <h1>__CASE_TITLE__</h1>
-      <p id="validStamp"></p>
-      <p id="regionStamp"></p>
-    </header>
-    <section aria-label="Forecast controls">
-      <div class="section-heading">
-        <strong>Forecast initialization viewer</strong>
-        <button id="contrast" type="button" aria-pressed="false">High contrast</button>
-      </div>
-      <div class="controls">
+    <div class="section-heading">
+      <strong>Forecast initialization viewer</strong>
+      <button id="contrast" type="button" aria-pressed="false">High contrast</button>
+    </div>
+    <section class="controls" aria-label="Forecast controls">
+      <header>
+        <h1>__CASE_TITLE__</h1>
+        <p id="validStamp"></p>
+        <p id="regionStamp"></p>
+      </header>
+      <div>
         <label for="initSlider">Initialization time (UTC)</label>
         <output id="initStamp" for="initSlider" aria-live="polite"></output>
         <input id="initSlider" type="range" min="0" max="0" step="1" value="0" disabled>
-        <div class="range-labels"><span id="earliest"></span><span id="latest"></span></div>
-        <p id="frameStamp"></p>
-        <div class="buttons">
-          <button id="previous" type="button" disabled>Previous</button>
-          <button id="next" type="button" disabled>Next</button>
-        </div>
-        <p id="loadingStamp" role="status"></p>
-        <progress id="progress" max="1" value="0" aria-label="Image loading progress"></progress>
       </div>
     </section>
     <p id="emptyState" hidden>No plots found for this case's configured valid time. Generate plots and rebuild the site.</p>
@@ -110,12 +96,8 @@
   <script>
     const data = __CASE_DATA__;
     const slider = document.getElementById("initSlider");
-    const previous = document.getElementById("previous");
-    const next = document.getElementById("next");
     const times = data.initializations;
-    const progress = document.getElementById("progress");
     const zoom = document.getElementById("zoom");
-    let generation = 0;
 
     document.getElementById("validStamp").textContent = `Valid: ${data.validTime} (fixed for this page)`;
     const [west, east, south, north] = data.extent;
@@ -134,27 +116,9 @@
     });
 
     function renderFrame() {
-      const currentGeneration = ++generation;
       const index = Number(slider.value);
       const init = times[index];
-      const lead = rows.map(({run}) => run.frames[init]).find(Boolean)?.lead;
-      let completed = 0;
-      let loaded = 0;
-      let failed = 0;
-      let missing = 0;
-      previous.disabled = !times.length || index === 0;
-      next.disabled = !times.length || index === times.length - 1;
       document.getElementById("initStamp").textContent = init || "No initialization times available";
-      document.getElementById("frameStamp").textContent =
-        times.length ? `Frame ${index + 1} / ${times.length} | T+${lead} h` : "";
-      progress.max = Math.max(1, rows.length);
-      progress.value = 0;
-      function updateProgress() {
-        if (generation !== currentGeneration) return;
-        progress.value = completed;
-        document.getElementById("loadingStamp").textContent =
-          `Loaded: ${loaded} | Missing: ${missing} | Failed: ${failed} | Pending: ${rows.length - completed}`;
-      }
       rows.forEach(({run, content}) => {
         const status = document.createElement("p");
         status.className = "status";
@@ -162,8 +126,6 @@
         content.replaceChildren(status);
         if (!frame) {
           status.textContent = "No plot available for this initialization.";
-          missing++;
-          completed++;
           return;
         }
         status.textContent = `Loading ${init}, T+${frame.lead} h...`;
@@ -178,17 +140,11 @@
         image.onload = () => {
           image.hidden = false;
           status.hidden = true;
-          loaded++;
-          completed++;
-          updateProgress();
         };
         image.onerror = () => {
           status.textContent = `Unable to load plot: ${frame.src}`;
           status.classList.add("error");
           link.hidden = true;
-          failed++;
-          completed++;
-          updateProgress();
         };
         link.addEventListener("click", event => {
           event.preventDefault();
@@ -198,17 +154,12 @@
         });
         image.src = frame.src;
       });
-      updateProgress();
     }
 
     slider.max = Math.max(0, times.length - 1);
     slider.disabled = times.length < 2;
-    document.getElementById("earliest").textContent = times[0] || "";
-    document.getElementById("latest").textContent = times[times.length - 1] || "";
     document.getElementById("emptyState").hidden = times.length > 0;
     slider.addEventListener("input", renderFrame);
-    previous.addEventListener("click", () => { slider.stepDown(); renderFrame(); });
-    next.addEventListener("click", () => { slider.stepUp(); renderFrame(); });
     document.getElementById("collapse").addEventListener("click", () => document.body.classList.add("collapsed"));
     document.getElementById("reopen").addEventListener("click", () => document.body.classList.remove("collapsed"));
     document.getElementById("contrast").addEventListener("click", event => {

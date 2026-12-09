@@ -23,7 +23,7 @@
     .field-link:hover { background: #343a40; }
     .field-link.active { background: var(--navy); color: white; border-left-color: var(--green); font-weight: bold; }
     main { margin-left: var(--sidebar); }
-    .controls { background: white; padding: 16px 24px; text-align: center; border-bottom: 1px solid #ddd; }
+    .controls { position: sticky; top: 0; z-index: 10; background: white; padding: 16px 24px; text-align: center; border-bottom: 1px solid #ddd; }
     #frameSlider { display: block; width: min(90%, 1000px); margin: 14px auto; accent-color: var(--navy); }
     #emptyState { padding: 24px; }
     .experiment { background: white; margin: 14px; border: 1px solid #d5d9de; }
@@ -33,7 +33,7 @@
     .status { padding: 12px; color: #555; }
     .error { color: #9c2a15; background: #fff3e0; }
     footer { padding: 16px 24px; color: #555; font-size: 0.85rem; }
-    #reopen { display: none; position: fixed; top: 8px; left: 0; z-index: 2; background: var(--navy); color: white; }
+    #reopen { display: none; position: fixed; top: 8px; left: 0; z-index: 20; background: var(--navy); color: white; }
     body.collapsed .sidebar { display: none; }
     body.collapsed main { margin-left: 0; }
     body.collapsed #reopen { display: block; }
