@@ -1,13 +1,12 @@
 from datetime import datetime
 
 import panel as pn
-from config import config, plot_config
+from config import config
 from param.parameterized import batch_call_watchers
 
 pn.extension()
 
 plots_dir = config.project_dir / 'outputs' / 'plots'
-plot_root = plots_dir
 refreshing_controls = False
 
 # Field options (without RMSE)
@@ -22,13 +21,10 @@ fields = {
 experiments_map = {name: run_id for name, run_id in config.dashboard_experiments.items()
                    if name != 'Comparison (RMSE)'}
 
-content_width = 3200
 select_width = 220
 slider_width = 400
-map_width = 480  # Increased to match colorbar height
-map_height = map_width * 5 // 9
-colorbar_width = 70
-colorbar_height = 267
+map_width = 1600
+map_height = map_width * 9 // 40
 
 
 def subdirs(path, key=None):
@@ -39,10 +35,6 @@ def subdirs(path, key=None):
 
 def format_date(date_id, fmt):
     return datetime.strptime(date_id, '%Y%m%dT%H%MZ').strftime(f'{fmt} %H:%M UTC')
-
-
-def plot_dir_for_field(field_name):
-    return plot_root / field_name
 
 
 header_select_css = [
@@ -83,16 +75,12 @@ def set_options(widget, options, value):
         refreshing_controls = previous
 
 
-def create_experiment_row(exp_name, field_name):
-    """Create a row with: label | ctrl | exp | vcbar | diff | vcbar for one experiment."""
+def create_experiment_row(exp_name):
+    """Create a row with an experiment label and its comparison plot."""
     exp_id = experiments_map[exp_name]
     
     panes = {
-        'ctrl': pn.pane.PNG(width=map_width, height=map_height, margin=5),
-        'exp': pn.pane.PNG(width=map_width, height=map_height, margin=5),
-        'cbar': pn.pane.PNG(width=colorbar_width, height=colorbar_height, margin=0),
-        'diff': pn.pane.PNG(width=map_width, height=map_height, margin=5),
-        'cbar_diff': pn.pane.PNG(width=colorbar_width, height=colorbar_height, margin=0),
+        'comparison': pn.pane.PNG(width=map_width, height=map_height, margin=5),
     }
     
     # Experiment label rotated vertically
@@ -104,11 +92,7 @@ def create_experiment_row(exp_name, field_name):
     
     row = pn.Row(
         label,
-        panes['ctrl'],
-        panes['exp'],
-        panes['cbar'],
-        panes['diff'],
-        panes['cbar_diff'],
+        panes['comparison'],
         align='center',
         height=map_height + 20,
         margin=(5, 0),
@@ -137,9 +121,8 @@ def update_all_experiments(event=None):
         # Paths for this experiment/field combination
         base_path = plots_dir / exp_id / sample_val / field_name / date_id / time_id
         
-        panes['ctrl'].object = str(base_path / 'control.png') if (base_path / 'control.png').exists() else None
-        panes['exp'].object = str(base_path / 'experiment.png') if (base_path / 'experiment.png').exists() else None
-        panes['diff'].object = str(base_path / 'difference.png') if (base_path / 'difference.png').exists() else None
+        comparison_path = base_path / 'comparison.png'
+        panes['comparison'].object = str(comparison_path) if comparison_path.exists() else None
 
 
 def update_leads(event=None):
@@ -209,16 +192,6 @@ def update_field(event=None):
     date_slider.visible = True
     lead_slider.visible = True
     
-    # Update colorbars for all experiments
-    for exp_name, exp_data in experiment_rows.items():
-        exp_id = exp_data['exp_id']
-        cbar_path = plots_dir / exp_id / sample_val / field_name
-        
-        exp_data['panes']['cbar'].object = str(cbar_path / 'colorbar_vertical.png') \
-            if (cbar_path / 'colorbar_vertical.png').exists() else None
-        exp_data['panes']['cbar_diff'].object = str(cbar_path / 'colorbar_difference_vertical.png') \
-            if (cbar_path / 'colorbar_difference_vertical.png').exists() else None
-    
     current = date_slider.value
     set_options(date_slider, {format_date(d, '%d %b %Y'): d for d in available_dates},
                 current if current in available_dates else available_dates[0])
@@ -237,7 +210,7 @@ def update_experiment(event=None):
     
     # Create rows for each experiment
     for exp_name in experiments_map:
-        exp_data = create_experiment_row(exp_name, fields[field_select.value])
+        exp_data = create_experiment_row(exp_name)
         experiment_rows[exp_name] = exp_data
     
     # Rebuild the content column

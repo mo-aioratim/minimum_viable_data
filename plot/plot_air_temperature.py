@@ -25,13 +25,6 @@ if __name__ == '__main__':
     out_dir = config.project_dir / 'outputs' / 'plots' / exp_id / data_utils.sample_id / cube_name
     out_dir.mkdir(parents=True, exist_ok=True)
     
-    # Save colorbars
-    for orientation in plot_config.cbar_layout:
-        plot_utils.save_colorbar(cfg['levels'], cfg['cmap'], cfg['label'],
-                           out_dir / f'colorbar_{orientation}.png', orientation)
-        plot_utils.save_colorbar(cfg['diff_levels'], cfg['diff_cmap'], cfg['diff_label'],
-                           out_dir / f'colorbar_difference_{orientation}.png', orientation)
-    
     # Process each initialization
     for i, date_id in enumerate(inits, start=1):
         time_ids = (data_utils.available_times(exp_root / date_id, date_id)
@@ -54,11 +47,7 @@ if __name__ == '__main__':
             title = f'{date_label} | T{int(time_id):+d} h'
             save_dir.mkdir(parents=True, exist_ok=True)
             
-            plot_utils.save_map(plot_ctrl, cfg['levels'], cfg['cmap'], f'Control | {title}', 
-                          save_dir / 'control.png')
-            plot_utils.save_map(plot_exp, cfg['levels'], cfg['cmap'], f'Experiment | {title}', 
-                          save_dir / 'experiment.png')
-            plot_utils.save_map(plot_diff, cfg['diff_levels'], cfg['diff_cmap'], f'Experiment - Control | {title}',
-                          save_dir / 'difference.png')
+            plot_utils.save_comparison(plot_ctrl, plot_exp, plot_diff, cfg, title,
+                                       save_dir / 'comparison.png')
     
     print('Done')

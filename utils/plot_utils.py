@@ -2,127 +2,56 @@
 
 import sys
 from pathlib import Path
-from datetime import datetime
 import csv
 
 import matplotlib.pyplot as plt
-from matplotlib.cm import ScalarMappable
 from matplotlib.colors import BoundaryNorm, Normalize
 import cartopy.crs as ccrs
-import iris
 import iris.plot as iplt
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).parent.parent.parent))
 from config import config, plot_config, font_config
-from utils import data_utils
 
 
-ctrl_id = config.ctrl_id
-data_dir = config.data_dir
-sample_id = config.sample_id
-plot_root = config.plot_root
 dpi = plot_config.dpi
-cbar_layout = plot_config.cbar_layout
 cbar_fontsize = plot_config.cbar_fontsize
 discrete_cbar = plot_config.discrete_cbar
 
 
-def save_map(cube, levels, cmap, title, path, discrete=None):
-    """Save a map of a cube to a PNG file."""
+def save_comparison(cube_ctrl, cube_exp, cube_diff, cfg, title, path, discrete=None):
     if discrete is None:
         discrete = discrete_cbar
-    fig = plt.figure(figsize=(9, 5), dpi=dpi, layout='constrained')
-    ax = fig.add_subplot(projection=ccrs.PlateCarree())
-    cmap = plt.get_cmap(cmap)
-    if discrete:
-        norm = BoundaryNorm(levels, cmap.N)
-        iplt.pcolormesh(cube, axes=ax, cmap=cmap, norm=norm)
-    else:
-        iplt.pcolormesh(cube, axes=ax, vmin=levels[0], vmax=levels[-1], cmap=cmap)
-    ax.coastlines(resolution='50m', linewidth=0.25)
-    ax.set_title(title, fontsize=font_config.SUBTITLE_FONTSIZE, fontweight='semibold', pad=5)
-    fig.savefig(path)
-    plt.close(fig)
-
-
-def save_colorbar(levels, cmap, label, path, orientation, discrete=None):
-    """Save a standalone colorbar to a PNG file."""
-    if discrete is None:
-        discrete = discrete_cbar
-    figsize, rect = cbar_layout[orientation]
-    cmap = plt.get_cmap(cmap)
-    fig = plt.figure(figsize=figsize, dpi=dpi)
-    cax = fig.add_axes(rect)
-    if discrete:
-        norm, boundaries = BoundaryNorm(levels, cmap.N), levels
-    else:
-        norm, boundaries = Normalize(levels[0], levels[-1]), None
-    colorbar = fig.colorbar(
-        ScalarMappable(norm=norm, cmap=cmap),
-        cax=cax,
-        orientation=orientation,
-        boundaries=boundaries,
-        ticks=levels,
-        spacing='uniform',
-        extend='both',
+    fig = plt.figure(figsize=(20, 4.5), dpi=dpi, layout='constrained')
+    grid = fig.add_gridspec(1, 3, wspace=0.02)
+    panels = (
+        (cube_ctrl, 'Control', 0, False),
+        (cube_exp, 'Experiment', 1, False),
+        (cube_diff, 'Experiment - Control', 2, True),
     )
-    colorbar.set_label(label, fontsize=cbar_fontsize)
-    colorbar.ax.tick_params(labelsize=cbar_fontsize, length=4)
-    fig.savefig(path)
-    plt.close(fig)
-
-
-def make_plots(exp_id, cube_name, extract, levels, cmap, label, diff_levels, diff_cmap, diff_label,
-               overwrite=True, var_name=None, discrete=None):
-    """Save control/experiment/difference maps and colour bars for every common date and lead time.
-
-    extract maps a loaded cube to the 2D cube to plot (e.g. selecting the surface, converting units).
-    var_name picks one cube when several share cube_name (e.g. snowfall_flux).
-    overwrite=False skips lead times whose plots already exist.
-    Reads timestamped atmospheric FF files and plots on their native grid.
-    """
-    if discrete is None:
-        discrete = discrete_cbar
-    constraint = iris.NameConstraint(standard_name=cube_name, var_name=var_name) if var_name else cube_name
-    exp_root = data_dir / exp_id / sample_id
-    ctrl_root = data_dir / ctrl_id / sample_id
-    date_ids = sorted(data_utils.available_ids(exp_root, '*/', 0) & data_utils.available_ids(ctrl_root, '*/', 0))
-    if not date_ids:
-        raise FileNotFoundError(f'No common atmospheric initialization folders in {exp_root} and {ctrl_root}')
-
-    out_dir = config.project_dir / 'outputs' / 'plots' / exp_id / sample_id / cube_name
-    out_dir.mkdir(parents=True, exist_ok=True)
-    for orientation in cbar_layout:
-        save_colorbar(levels, cmap, label, out_dir / f'colorbar_{orientation}.png', orientation,
-                      discrete=discrete)
-        save_colorbar(diff_levels, diff_cmap, diff_label,
-                      out_dir / f'colorbar_difference_{orientation}.png', orientation,
-                      discrete=discrete)
-
-    for i, date_id in enumerate(date_ids, start=1):
-        time_ids = (data_utils.available_times(exp_root / date_id, date_id)
-                & data_utils.available_times(ctrl_root / date_id, date_id))
-        for time_id in sorted(time_ids, key=int):
-            print(f'[{i}/{len(date_ids)}] {date_id} T{int(time_id):+d} h', flush=True)
-            save_dir = out_dir / date_id / time_id
-            if not overwrite and all((save_dir / f'{name}.png').exists()
-                                     for name in ('control', 'experiment', 'difference')):
-                continue
-
-            cube_exp = data_utils.load_cube(exp_id, date_id, time_id, constraint)
-            cube_ctrl = data_utils.load_cube(ctrl_id, date_id, time_id, constraint)
-            plot_exp, plot_ctrl = extract(cube_exp), extract(cube_ctrl)
-            plot_diff = plot_exp - plot_ctrl
-
-            date_label = datetime.strptime(date_id, '%Y%m%dT%H%MZ').strftime('%d %B %Y %H:%M UTC')
-            title = f'{date_label} | T{int(time_id):+d} h'
-            save_dir.mkdir(parents=True, exist_ok=True)
-            save_map(plot_ctrl, levels, cmap, f'Control | {title}', save_dir / 'control.png', discrete=discrete)
-            save_map(plot_exp, levels, cmap, f'Experiment | {title}', save_dir / 'experiment.png', discrete=discrete)
-            save_map(plot_diff, diff_levels, diff_cmap, f'Experiment - Control | {title}',
-                     save_dir / 'difference.png', discrete=discrete)
-    print('Done')
+    try:
+        for cube, panel_title, column, difference in panels:
+            prefix = 'diff_' if difference else ''
+            levels = cfg[f'{prefix}levels']
+            cmap = plt.get_cmap(cfg[f'{prefix}cmap'])
+            norm = BoundaryNorm(levels, cmap.N) if discrete else Normalize(levels[0], levels[-1])
+            ax = fig.add_subplot(grid[0, column], projection=ccrs.PlateCarree())
+            mesh = iplt.pcolormesh(cube, axes=ax, cmap=cmap, norm=norm)
+            ax.coastlines(resolution='50m', linewidth=0.25)
+            ax.set_title(panel_title, fontsize=font_config.SUBTITLE_FONTSIZE, pad=5)
+            if column:
+                cax = ax.inset_axes([1.03, 0, 0.035, 1])
+                colorbar = fig.colorbar(
+                    mesh, cax=cax, orientation='vertical',
+                    boundaries=levels if discrete else None,
+                    ticks=levels, spacing='uniform', extend='both',
+                )
+                colorbar.set_label(cfg[f'{prefix}label'], fontsize=cbar_fontsize)
+                colorbar.ax.tick_params(labelsize=cbar_fontsize, length=4)
+        fig.suptitle(title, fontsize=font_config.SUBTITLE_FONTSIZE)
+        fig.savefig(path)
+    finally:
+        plt.close(fig)
 
 
 # RMSE Plotting Utilities

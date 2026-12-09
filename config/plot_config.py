@@ -4,10 +4,6 @@ import numpy as np
 
 # Colorbar styling configuration
 dpi = 150
-cbar_layout = {
-    'horizontal': ((3.2, 0.65), [0.05, 0.69, 0.9, 0.17]),
-    'vertical': ((1.0, 3.2), [0.05, 0.05, 0.11, 0.9]),
-}
 cbar_fontsize = 11
 discrete_cbar = False
 
