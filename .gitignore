@@ -17,6 +17,8 @@
 
 # Keep these files
 !forecast_dashboard.py
+!build_tropical_cyclone_site.py
+!tropical_cyclone_viewer.html
 !README.md
 !README
 

@@ -114,3 +114,113 @@ def available_ids(path, pattern, index):
 def available_times(path, date_id):
     return {p.stem.rsplit('_glm_t', 1)[1]
             for p in path.glob(f'{date_id}_glm_t*.ff')}
+
+
+def parse_forecast_valid_time(value):
+    """Parse a UTC valid time on the 00/06/12/18Z forecast schedule."""
+    from datetime import timezone
+
+    try:
+        if len(value) == 14 and value.endswith('Z'):
+            target = datetime.strptime(value, '%Y%m%dT%H%MZ')
+        elif len(value) == 12 and value.endswith('Z'):
+            target = datetime.strptime(value, '%Y%m%dT%HZ')
+        else:
+            target = datetime.fromisoformat(value.replace('Z', '+00:00'))
+    except ValueError as error:
+        raise ValueError(
+            'Use a UTC valid time such as 20260101T0000Z or 2026-01-01T00:00Z'
+        ) from error
+    if target.tzinfo is None:
+        target = target.replace(tzinfo=timezone.utc)
+    target = target.astimezone(timezone.utc)
+    if target.hour % 6 or target.minute or target.second or target.microsecond:
+        raise ValueError('Valid time must fall exactly on 00Z, 06Z, 12Z or 18Z')
+    return target
+
+
+def find_all_forecasts_for_time(target_datetime):
+    """Return all 28 (initialization, padded lead) pairs, shortest lead first."""
+    target = parse_forecast_valid_time(target_datetime.isoformat())
+    return [
+        ((target - timedelta(hours=lead)).strftime('%Y%m%dT%H%MZ'), f'{lead:03d}')
+        for lead in range(24, 169, 24)
+    ]
+
+
+def forecast_file_for_sample(run_id, date_id, time_id, sample='atmos_sample_02'):
+    """Build a forecast path without changing the existing sample default."""
+    filename = f'{date_id}_glm_t{int(time_id):03d}.ff'
+    return data_dir / run_id / sample / date_id / filename
+
+
+def find_forecast_file(run_id, date_id, time_id):
+    """Find a nonempty forecast file in atmos_sample_02 only."""
+    filename = forecast_file_for_sample(run_id, date_id, time_id, 'atmos_sample_02')
+    if filename.is_file() and filename.stat().st_size:
+        return filename
+    return None
+
+
+def load_forecast_field(run_id, date_id, time_id, cube_name, stash=None, units=None):
+    """Load a single 2D field from the selected atmos_sample_02 forecast file."""
+    filename = find_forecast_file(run_id, date_id, time_id)
+    if filename is None:
+        raise FileNotFoundError(
+            f'Missing forecast: {run_id} {date_id} T+{int(time_id)}; '
+            'retrieve it with get_data/get_forecast_at_time.py first'
+        )
+    cubes = iris.load(str(filename), cube_name)
+    if stash is not None:
+        cubes = [cube for cube in cubes if str(cube.attributes.get('STASH', '')) == stash]
+    if len(cubes) != 1:
+        raise ValueError(
+            f'Expected one {cube_name} cube (STASH={stash}) in {filename}, found {len(cubes)}'
+        )
+    return prepare_atmos_cube(cubes[0], units=units)
+
+
+def prepare_wind_components(x_wind_cube, y_wind_cube):
+    """Put geographic 10m winds on a shared latitude/longitude grid in m/s."""
+    import iris.analysis
+    import iris.coord_systems
+
+    components = []
+    for cube in (x_wind_cube, y_wind_cube):
+        cube = prepare_atmos_cube(cube, units='m s-1')
+        latitude = cube.coord('latitude')
+        longitude = cube.coord('longitude')
+        if latitude.ndim != 1 or longitude.ndim != 1:
+            raise ValueError('Wind plotting requires one-dimensional latitude and longitude')
+        for coord in (latitude, longitude):
+            if coord.coord_system is not None and not isinstance(
+                coord.coord_system, iris.coord_systems.GeogCS,
+            ):
+                raise ValueError('Wind plotting requires unrotated geographic components')
+            coord.convert_units('degrees')
+        lat_dims = cube.coord_dims(latitude)
+        lon_dims = cube.coord_dims(longitude)
+        if len(lat_dims) != 1 or len(lon_dims) != 1 or lat_dims == lon_dims:
+            raise ValueError('Latitude and longitude must span separate wind-grid dimensions')
+        order = [lat_dims[0], lon_dims[0]]
+        if order != [0, 1]:
+            cube.transpose(order)
+        components.append(cube)
+    x_wind, y_wind = components
+    if (
+        x_wind.coord('latitude') != y_wind.coord('latitude')
+        or x_wind.coord('longitude') != y_wind.coord('longitude')
+    ):
+        y_wind = y_wind.regrid(x_wind, iris.analysis.Linear(extrapolation_mode='mask'))
+    return x_wind, y_wind
+
+
+def load_forecast_wind(run_id, date_id, time_id):
+    """Load 10m winds from the selected file, aligning staggered grids if needed."""
+    x_wind = load_forecast_field(
+        run_id, date_id, time_id, 'x_wind', stash='m01s03i225', units='m s-1',
+    )
+    y_wind = load_forecast_field(
+        run_id, date_id, time_id, 'y_wind', stash='m01s03i226', units='m s-1',
+    )
+    return prepare_wind_components(x_wind, y_wind)

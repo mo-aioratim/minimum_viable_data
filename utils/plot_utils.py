@@ -54,6 +54,87 @@ def save_comparison(cube_ctrl, cube_exp, cube_diff, cfg, title, path, discrete=N
         plt.close(fig)
 
 
+def draw_wind_overlay(ax, x_wind, y_wind, overlay, cfg):
+    """Draw geographic components, sorting longitudes across the map seam."""
+    longitude = (x_wind.coord('longitude').points + 180) % 360 - 180
+    latitude = x_wind.coord('latitude').points
+    longitude, lon_indices = np.unique(longitude, return_index=True)
+    lat_indices = np.argsort(latitude)
+    latitude = latitude[lat_indices]
+    if len(longitude) < 2 or len(latitude) < 2 or np.any(np.diff(latitude) <= 0):
+        raise ValueError('Wind overlays require distinct latitude/longitude grid points')
+    u = np.ma.masked_invalid(x_wind.data[np.ix_(lat_indices, lon_indices)])
+    v = np.ma.masked_invalid(y_wind.data[np.ix_(lat_indices, lon_indices)])
+    if overlay == 'streamlines':
+        ax.streamplot(
+            longitude, latitude, u, v, transform=ccrs.PlateCarree(),
+            density=cfg['streamline_density'], color='lightgrey', linewidth=0.5,
+            arrowsize=0.7,
+        )
+    elif overlay == 'vectors':
+        lat_step = max(1, len(latitude) // cfg['vector_rows'])
+        lon_step = max(1, len(longitude) // (2 * cfg['vector_rows']))
+        arrows = ax.quiver(
+            longitude[::lon_step], latitude[::lat_step],
+            u[::lat_step, ::lon_step], v[::lat_step, ::lon_step],
+            transform=ccrs.PlateCarree(), color='lightgrey',
+            scale=cfg['vector_scale'], scale_units='width', width=0.002,
+        )
+        ax.quiverkey(
+            arrows, 0.85, -0.08, cfg['vector_key_speed'],
+            f"{cfg['vector_key_speed']:g} m/s", labelpos='E', coordinates='axes',
+        )
+    else:
+        raise ValueError(f'Unknown wind overlay: {overlay}')
+
+
+def save_wind_field_comparison(
+    x_ctrl, y_ctrl, x_exp, y_exp, cfg, title, path, overlay='streamlines',
+):
+    """Save speed shading with wind or component-difference overlays."""
+    from utils import data_utils
+
+    if overlay not in ('streamlines', 'vectors'):
+        raise ValueError(f'Unknown wind overlay: {overlay}')
+    speed_ctrl = data_utils.extract_10m_wind_speed(x_ctrl, y_ctrl)
+    speed_exp = data_utils.extract_10m_wind_speed(x_exp, y_exp)
+    panels = (
+        (speed_ctrl, x_ctrl, y_ctrl, 'Control', False),
+        (speed_exp, x_exp, y_exp, 'Experiment', False),
+        (
+            speed_exp - speed_ctrl, x_exp - x_ctrl, y_exp - y_ctrl,
+            'Experiment - Control\n(overlay: component difference)', True,
+        ),
+    )
+    fig = plt.figure(figsize=(20, 4.5), dpi=dpi, layout='constrained')
+    grid = fig.add_gridspec(1, 3, wspace=0.02)
+    try:
+        for column, (speed, x_wind, y_wind, panel_title, difference) in enumerate(panels):
+            prefix = 'diff_' if difference else ''
+            levels = cfg[f'{prefix}levels']
+            cmap = plt.get_cmap(cfg[f'{prefix}cmap'])
+            norm = BoundaryNorm(levels, cmap.N) if discrete_cbar else Normalize(levels[0], levels[-1])
+            ax = fig.add_subplot(grid[0, column], projection=ccrs.PlateCarree())
+            mesh = iplt.pcolormesh(speed, axes=ax, cmap=cmap, norm=norm)
+            ax.set_global()
+            draw_wind_overlay(ax, x_wind, y_wind, overlay, cfg)
+            ax.coastlines(resolution='50m', linewidth=0.25)
+            ax.set_title(panel_title, fontsize=font_config.SUBTITLE_FONTSIZE, pad=5)
+            if column:
+                cax = ax.inset_axes([1.03, 0, 0.035, 1])
+                colorbar = fig.colorbar(
+                    mesh, cax=cax, orientation='vertical',
+                    boundaries=levels if discrete_cbar else None,
+                    ticks=levels, spacing='uniform', extend='both',
+                )
+                colorbar.set_label(cfg[f'{prefix}label'], fontsize=cbar_fontsize)
+                colorbar.ax.tick_params(labelsize=cbar_fontsize, length=4)
+        fig.suptitle(f'{title} | {overlay.capitalize()}', fontsize=font_config.SUBTITLE_FONTSIZE)
+        fig.savefig(path)
+    finally:
+        plt.close(fig)
+
+
 # RMSE Plotting Utilities
 
 def get_experiment_colors(exp_names):

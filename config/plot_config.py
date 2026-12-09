@@ -52,3 +52,14 @@ def get_var_config(var_name):
     if var_name not in VARIABLES:
         raise ValueError(f"Unknown variable: {var_name}. Available: {list(VARIABLES.keys())}")
     return VARIABLES[var_name]
+
+
+def get_wind_field_config():
+    """Reuse wind-speed styling with settings for the new overlay plots."""
+    return {
+        **get_var_config('10m_wind_speed'),
+        'streamline_density': 1.0,
+        'vector_rows': 20,
+        'vector_scale': 400,
+        'vector_key_speed': 20,
+    }
