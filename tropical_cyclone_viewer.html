@@ -92,7 +92,6 @@
         <p id="frameStamp"></p>
         <div class="buttons">
           <button id="previous" type="button" disabled>Previous</button>
-          <button id="play" type="button" aria-pressed="false" disabled>Play</button>
           <button id="next" type="button" disabled>Next</button>
         </div>
         <p id="loadingStamp" role="status"></p>
@@ -113,11 +112,9 @@
     const slider = document.getElementById("initSlider");
     const previous = document.getElementById("previous");
     const next = document.getElementById("next");
-    const play = document.getElementById("play");
     const times = data.initializations;
     const progress = document.getElementById("progress");
     const zoom = document.getElementById("zoom");
-    let timer = null;
     let generation = 0;
 
     document.getElementById("validStamp").textContent = `Valid: ${data.validTime} (fixed for this page)`;
@@ -135,13 +132,6 @@
       document.getElementById("experiments").append(section);
       return {run, content};
     });
-
-    function stopPlayback() {
-      clearInterval(timer);
-      timer = null;
-      play.textContent = "Play";
-      play.setAttribute("aria-pressed", "false");
-    }
 
     function renderFrame() {
       const currentGeneration = ++generation;
@@ -213,24 +203,12 @@
 
     slider.max = Math.max(0, times.length - 1);
     slider.disabled = times.length < 2;
-    play.disabled = times.length < 2;
     document.getElementById("earliest").textContent = times[0] || "";
     document.getElementById("latest").textContent = times[times.length - 1] || "";
     document.getElementById("emptyState").hidden = times.length > 0;
-    slider.addEventListener("input", () => { stopPlayback(); renderFrame(); });
-    previous.addEventListener("click", () => { stopPlayback(); slider.stepDown(); renderFrame(); });
-    next.addEventListener("click", () => { stopPlayback(); slider.stepUp(); renderFrame(); });
-    play.addEventListener("click", () => {
-      if (timer !== null) { stopPlayback(); return; }
-      if (Number(slider.value) === times.length - 1) { slider.value = 0; renderFrame(); }
-      play.textContent = "Pause";
-      play.setAttribute("aria-pressed", "true");
-      timer = setInterval(() => {
-        slider.stepUp();
-        renderFrame();
-        if (Number(slider.value) === times.length - 1) stopPlayback();
-      }, 1500);
-    });
+    slider.addEventListener("input", renderFrame);
+    previous.addEventListener("click", () => { slider.stepDown(); renderFrame(); });
+    next.addEventListener("click", () => { slider.stepUp(); renderFrame(); });
     document.getElementById("collapse").addEventListener("click", () => document.body.classList.add("collapsed"));
     document.getElementById("reopen").addEventListener("click", () => document.body.classList.remove("collapsed"));
     document.getElementById("contrast").addEventListener("click", event => {

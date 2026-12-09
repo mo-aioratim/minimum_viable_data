@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>__FIELD_TITLE__ - Global forecasts</title>
+  <style>
+    :root { --navy: #1a237e; --green: #4caf50; --sidebar: 235px; }
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    body { margin: 0; color: #202124; background: #f5f6f8; font: 16px Arial, sans-serif; }
+    button, input, select { font: inherit; }
+    button { cursor: pointer; border: 1px solid #6c757d; border-radius: 4px; padding: 5px 12px; }
+    button:disabled { opacity: 0.45; cursor: default; }
+    button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible { outline: 3px solid #ff9800; outline-offset: 3px; }
+    .sidebar { position: fixed; inset: 0 auto 0 0; width: var(--sidebar); padding: 18px 0; background: #212529; color: white; overflow-y: auto; }
+    .sidebar h2 { font-size: 1.2rem; padding: 0 16px; }
+    .sidebar p { color: #bac0c7; padding: 0 16px; font-size: 0.85rem; line-height: 1.5; }
+    .sidebar button { margin: 0 16px; background: #343a40; color: white; }
+    .sidebar .group { display: block; padding: 24px 16px 8px; color: #9aa0a6; font-size: 0.75rem; text-transform: uppercase; }
+    .sidebar select { width: calc(100% - 32px); margin: 0 16px; padding: 6px; background: #343a40; color: white; border: 1px solid #6c757d; border-radius: 4px; }
+    .field-link { display: block; padding: 12px 16px; color: #dee2e6; text-decoration: none; border-left: 3px solid transparent; }
+    .field-link:hover { background: #343a40; }
+    .field-link.active { background: var(--navy); color: white; border-left-color: var(--green); font-weight: bold; }
+    main { margin-left: var(--sidebar); }
+    .controls { background: white; padding: 16px 24px; text-align: center; border-bottom: 1px solid #ddd; }
+    #frameSlider { display: block; width: min(90%, 1000px); margin: 14px auto; accent-color: var(--navy); }
+    #emptyState { padding: 24px; }
+    .experiment { background: white; margin: 14px; border: 1px solid #d5d9de; }
+    .experiment h2 { background: var(--navy); color: white; font-size: 1rem; margin: 0; padding: 9px 14px; }
+    .plot-content { padding: 10px; text-align: center; }
+    .plot-content img { display: block; width: 100%; height: auto; cursor: zoom-in; }
+    .status { padding: 12px; color: #555; }
+    .error { color: #9c2a15; background: #fff3e0; }
+    footer { padding: 16px 24px; color: #555; font-size: 0.85rem; }
+    #reopen { display: none; position: fixed; top: 8px; left: 0; z-index: 2; background: var(--navy); color: white; }
+    body.collapsed .sidebar { display: none; }
+    body.collapsed main { margin-left: 0; }
+    body.collapsed #reopen { display: block; }
+    dialog { width: 96vw; max-width: none; max-height: 95vh; padding: 12px; }
+    dialog::backdrop { background: rgb(0 0 0 / 80%); }
+    dialog button { display: block; margin: 0 0 10px auto; }
+    dialog img { display: block; max-width: none; }
+    @media (max-width: 760px) {
+      .sidebar { position: static; width: 100%; }
+      main { margin-left: 0; }
+      .experiment { margin: 10px 0; }
+    }
+  </style>
+</head>
+<body>
+  <aside class="sidebar" aria-label="Forecast fields">
+    <h2>Forecast viewer</h2>
+    <button id="collapse" type="button">Hide sidebar</button>
+    <div class="group">Fields</div>
+    <nav>__FIELD_NAVIGATION__</nav>
+    <label class="group" for="initializationSelect">Initialization (UTC)</label>
+    <select id="initializationSelect" disabled></select>
+    <p>Choose an initialization, then use the timeline to step through lead times for all experiments together.</p>
+    <p>Panels: Control / Experiment / Experiment - Control.</p>
+  </aside>
+  <button id="reopen" type="button">Show menu</button>
+  <main>
+    <section class="controls" aria-label="Forecast controls">
+      <input id="frameSlider" type="range" aria-label="Forecast lead time" min="0" max="0" step="1" value="0" disabled>
+    </section>
+    <p id="emptyState" hidden>No plots found for this field and sample. Generate plots and rebuild the site.</p>
+    <div id="experiments"></div>
+    <noscript><p>Enable JavaScript to use the timeline and display plots.</p></noscript>
+    <footer>All times are UTC. Click an image to expand it. Rebuild the site after adding plots.</footer>
+  </main>
+  <dialog id="zoom" aria-label="Expanded forecast plot">
+    <button id="closeZoom" type="button">Close</button>
+    <img id="zoomImage" alt="">
+  </dialog>
+  <script>
+    const data = __FORECAST_DATA__;
+    const slider = document.getElementById("frameSlider");
+    const initializationSelect = document.getElementById("initializationSelect");
+    const zoom = document.getElementById("zoom");
+    let leads = [];
+    data.initializations.forEach(init => {
+      const option = document.createElement("option");
+      option.textContent = init;
+      option.value = init;
+      initializationSelect.append(option);
+    });
+    initializationSelect.value = data.initializations[data.initializations.length - 1] || "";
+    initializationSelect.disabled = !data.initializations.length;
+    const rows = data.experiments.map(run => {
+      const section = document.createElement("section");
+      section.className = "experiment";
+      const heading = document.createElement("h2");
+      heading.textContent = `${run.name} (${run.id})`;
+      const content = document.createElement("div");
+      content.className = "plot-content";
+      section.append(heading, content);
+      document.getElementById("experiments").append(section);
+      return {run, content};
+    });
+
+    function selectInitialization() {
+      const previousLead = leads[Number(slider.value)];
+      const init = initializationSelect.value;
+      leads = [...new Set(rows.flatMap(({run}) => Object.keys(run.frames[init] || {})))]
+        .sort((a, b) => Number(a) - Number(b));
+      slider.max = Math.max(0, leads.length - 1);
+      slider.value = Math.max(0, leads.indexOf(previousLead));
+      slider.disabled = leads.length < 2;
+      document.getElementById("emptyState").hidden = leads.length > 0;
+      renderFrame();
+    }
+
+    function renderFrame() {
+      const index = Number(slider.value);
+      const init = initializationSelect.value;
+      const lead = leads[index];
+      const frameFor = run => run.frames[init]?.[lead];
+      rows.forEach(({run, content}) => {
+        const status = document.createElement("p");
+        status.className = "status";
+        const frame = frameFor(run);
+        content.replaceChildren(status);
+        if (!frame) {
+          status.textContent = "No plot available for this initialization and lead time.";
+          return;
+        }
+        status.textContent = `Loading ${init}, T+${Number(lead)} h...`;
+        const image = document.createElement("img");
+        image.hidden = true;
+        image.alt = `${run.name}: ${data.name}, valid ${frame.validTime}, initialized ${init}, T+${Number(lead)} h`;
+        const link = document.createElement("a");
+        link.href = frame.src;
+        link.setAttribute("aria-label", `Expand ${image.alt}`);
+        link.append(image);
+        content.append(link);
+        image.onload = () => {
+          image.hidden = false;
+          status.hidden = true;
+        };
+        image.onerror = () => {
+          status.textContent = `Unable to load plot: ${frame.src}`;
+          status.classList.add("error");
+          link.hidden = true;
+        };
+        link.addEventListener("click", event => {
+          event.preventDefault();
+          document.getElementById("zoomImage").src = image.src;
+          document.getElementById("zoomImage").alt = image.alt;
+          zoom.showModal();
+        });
+        image.src = frame.src;
+      });
+    }
+
+    initializationSelect.addEventListener("change", selectInitialization);
+    slider.addEventListener("input", renderFrame);
+    document.getElementById("collapse").addEventListener("click", () => document.body.classList.add("collapsed"));
+    document.getElementById("reopen").addEventListener("click", () => document.body.classList.remove("collapsed"));
+    document.getElementById("closeZoom").addEventListener("click", () => zoom.close());
+    selectInitialization();
+  </script>
+</body>
+</html>
