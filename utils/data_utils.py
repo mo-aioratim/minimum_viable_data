@@ -224,3 +224,54 @@ def load_forecast_wind(run_id, date_id, time_id):
         run_id, date_id, time_id, 'y_wind', stash='m01s03i226', units='m s-1',
     )
     return prepare_wind_components(x_wind, y_wind)
+
+
+def load_ibtracs_track(filename, storm_id, valid_time):
+    """Load main IBTrACS LAT/LON positions and an exact UTC valid-time marker."""
+    import csv
+    from datetime import timezone
+
+    points = []
+    track_types = set()
+    with Path(filename).open(newline='', encoding='utf-8-sig') as source:
+        reader = csv.DictReader(source)
+        required = {'SID', 'ISO_TIME', 'LAT', 'LON', 'TRACK_TYPE'}
+        missing = required - set(reader.fieldnames or [])
+        if missing:
+            raise ValueError(f'Missing IBTrACS columns in {filename}: {sorted(missing)}')
+        for row in reader:
+            if row['SID'].strip() != storm_id:
+                continue
+            time = datetime.strptime(row['ISO_TIME'].strip(), '%Y-%m-%d %H:%M:%S')
+            latitude = float(row['LAT'].strip())
+            longitude = float(row['LON'].strip())
+            if not (-90 <= latitude <= 90 and -180 <= longitude <= 180):
+                raise ValueError(
+                    f'Invalid IBTrACS position for {storm_id} at {time}: '
+                    f'{latitude}, {longitude}'
+                )
+            points.append((time.replace(tzinfo=timezone.utc), latitude, longitude))
+            track_types.add(row['TRACK_TYPE'].strip())
+    if len(points) < 2:
+        raise ValueError(f'Expected at least two IBTrACS positions for {storm_id} in {filename}')
+    points.sort()
+    if len({point[0] for point in points}) != len(points):
+        raise ValueError(f'Duplicate IBTrACS timestamps for {storm_id} in {filename}')
+    target = (
+        valid_time.replace(tzinfo=timezone.utc) if valid_time.tzinfo is None
+        else valid_time.astimezone(timezone.utc)
+    )
+    position = next((point for point in points if point[0] == target), None)
+    if position is None:
+        raise ValueError(
+            f'No exact IBTrACS position for {storm_id} at {target.isoformat()}; '
+            f'track spans {points[0][0].isoformat()} to {points[-1][0].isoformat()}. '
+            'No interpolation is applied.'
+        )
+    provisional = any('PROVISIONAL' in status.upper() for status in track_types)
+    return {
+        'latitudes': [point[1] for point in points],
+        'longitudes': [point[2] for point in points],
+        'position': (position[1], position[2]),
+        'label': 'IBTrACS provisional track' if provisional else 'IBTrACS track',
+    }

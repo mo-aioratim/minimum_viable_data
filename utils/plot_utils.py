@@ -88,6 +88,26 @@ def draw_wind_overlay(ax, x_wind, y_wind, overlay, cfg):
         raise ValueError(f'Unknown wind overlay: {overlay}')
 
 
+def draw_cyclone_track(ax, track):
+    """Overlay a reference track and mark its position at the plot valid time."""
+    import matplotlib.patheffects as path_effects
+
+    line, = ax.plot(
+        track['longitudes'], track['latitudes'], transform=ccrs.Geodetic(),
+        color='black', linestyle='--', linewidth=1, zorder=5, label=track['label'],
+    )
+    line.set_path_effects([
+        path_effects.Stroke(linewidth=2.5, foreground='white'), path_effects.Normal(),
+    ])
+    latitude, longitude = track['position']
+    marker, = ax.plot(
+        longitude, latitude, transform=ccrs.PlateCarree(), linestyle='none',
+        marker='*', markersize=11, markerfacecolor='red', markeredgecolor='white',
+        markeredgewidth=0.8, zorder=6, label='Position at valid time',
+    )
+    ax.legend(handles=[line, marker], loc='upper left', fontsize=7, framealpha=0.85)
+
+
 def save_wind_field_comparison(
     x_ctrl, y_ctrl, x_exp, y_exp, cfg, title, path, overlay='streamlines',
 ):

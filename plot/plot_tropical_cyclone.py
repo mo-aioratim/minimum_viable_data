@@ -3,6 +3,7 @@
 # From the repository root (UTC; automatically retrieves missing raw data):
 # python plot/plot_tropical_cyclone.py 20260101T0000Z -e o-aa865
 # python plot/plot_tropical_cyclone.py --case jenna -e o-aa865
+# Cases with a configured track also show IBTrACS LAT/LON and the valid-time position.
 
 import argparse
 import subprocess
@@ -48,6 +49,15 @@ def main():
         print(
             f"{case['name']} | Valid: {args.valid_time.isoformat()} | "
             f"Region (W, E, S, N): {extent}", flush=True,
+        )
+    track = None
+    if case is not None and 'track' in case:
+        track = data_utils.load_ibtracs_track(
+            config.project_dir / case['track']['file'], case['track']['sid'], args.valid_time,
+        )
+        print(
+            f"{track['label']}: {len(track['latitudes'])} positions; "
+            f"valid-time centre (latitude, longitude): {track['position']}", flush=True,
         )
     forecasts = data_utils.find_all_forecasts_for_time(args.valid_time)
     missing = [
@@ -129,6 +139,8 @@ def main():
                 if overlay is not None:
                     plot_utils.draw_wind_overlay(ax, x_wind, y_wind, overlay, wind_cfg)
                 ax.coastlines(resolution='50m', linewidth=0.25)
+                if track is not None:
+                    plot_utils.draw_cyclone_track(ax, track)
                 gridlines = ax.gridlines(
                     draw_labels=True, x_inline=False, y_inline=False,
                     linewidth=0.3, color='grey', alpha=0.5, linestyle=':',
