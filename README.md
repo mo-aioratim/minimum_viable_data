@@ -1,6 +1,11 @@
-# RMSE Analysis Refactor
+# Minimum Viable Data: UM Forecast Analysis
 
-A clean, modular pipeline for computing and plotting RMSE comparison between UM forecast experiments and control runs.
+Tools for comparing Met Office UM forecast experiments against a control run. The project covers:
+
+1. **RMSE analysis** – global, normalized and zonal RMSE by lead time and date.
+2. **Field difference plots** – experiment minus control maps for each initialization.
+3. **Tropical cyclone case studies** – regional wind and rainfall plots for every forecast valid at a chosen time, with an optional IBTrACS track overlay.
+4. **Static HTML viewers** – browse existing plots without regenerating them.
 
 ## Setup
 
@@ -8,111 +13,105 @@ A clean, modular pipeline for computing and plotting RMSE comparison between UM 
 module load scitools/default-current
 ```
 
-Configure `refactor/config/config.py`:
-- `ctrl_id`: Control run ID (e.g., `o-aa562`)
-- `experiments`: Dict mapping experiment names to run IDs
-- `data_dir`: Input data directory
-- `sample_id`: Sample identifier for organizing outputs
-- `project_dir`: Points to refactor root; outputs go to `refactor/outputs/`
+Edit `config/config.py`:
+- `ctrl_id` and `experiments`: control and experiment run IDs
+- `data_dir`: raw data root (`<data_dir>/<run_id>/<sample_id>/`)
+- `sample_id`: sample used by the RMSE and field plotting workflows (`atmos_sample_01`)
+- `project_dir`: repository root; outputs go to `outputs/`
+
+Field definitions are in `config/rmse_config.py`, styling in `config/plot_config.py` and `config/font_config.py`, and cyclone cases in `config/trop_cyclone_config.py`.
 
 ## Directory Structure
 
 ```
-refactor/
-├── calc/              # RMSE calculation scripts
-│   ├── calc_rmse_global.py      # Global spatial RMSE by initialization
-│   └── calc_rmse_zonal.py       # Zonal RMSE profiles by initialization
-├── plot/              # Plotting scripts (read pre-computed CSVs)
-│   ├── plot_rmse_global.py      # Plot global RMSE by lead time
-│   ├── plot_rmse_normalized.py  # Plot normalized RMSE by date
-│   └── plot_rmse_zonal.py       # Plot zonal profiles
-├── config/            # Configuration
-│   ├── config.py      # Project paths and experiment IDs
-│   ├── plot_config.py # Plot styling and variable-specific settings
-│   └── rmse_config.py # Field definitions and extraction logic
-├── utils/             # Shared utilities
-│   ├── data_utils.py        # Iris cube loading and preprocessing
-│   ├── query_data.py        # Find available initializations
-│   ├── rmse_utils.py        # Spatial RMSE calculation
-│   └── plot_utils.py        # Plotting helpers
-├── jobs/              # Job submission scripts
-│   ├── calc_rmse.sh         # SBATCH worker for calc jobs
-│   ├── submit_calc_rmse.sh  # Submit RMSE calc jobs
-│   ├── plot_fields.sh       # SBATCH worker for plot jobs
-│   └── submit_plot_fields.sh # Submit plot jobs
-└── outputs/           # Generated outputs (not in git)
-    ├── data/          # CSV results
-    └── plots/         # PNG plots
+calc/        RMSE and control-statistics calculations (write CSVs)
+plot/        Plotting scripts
+get_data/    MASS retrieval scripts and the IBTrACS track CSV
+config/      Paths, experiments, fields, styling, cyclone cases
+utils/       Shared loading, RMSE and plotting helpers
+jobs/        SLURM submission scripts
+outputs/     Generated CSVs, plots and HTML (not in git)
 ```
 
-## Workflow
+Two top-level scripts build the viewers: `build_global_forecast_site.py` and `build_tropical_cyclone_site.py`, each paired with an HTML template.
 
-### Step 1: Calculate RMSE
+## Data Retrieval
 
-Compute RMSE for each initialization across all lead times (24–168 hours).
-
-**Single initialization:**
+Sample 01 (00Z and 12Z cycles, leads 24-168 h):
 ```bash
-python refactor/calc/calc_rmse_global.py air_pressure_at_sea_level --init 20251201T1200Z
-python refactor/calc/calc_rmse_zonal.py air_pressure_at_sea_level --init 20251201T1200Z
+bash get_data/get_atmos.sh o-aa865
+bash get_data/batch_get_atmos.sh   # all runs via SBATCH
 ```
 
-**Batch via SBATCH:**
+Sample 02 (all four daily cycles) is fetched on demand by the cyclone plotting script. To fetch manually:
 ```bash
-refactor/jobs/submit_calc_rmse.sh calc_rmse_global.py air_pressure_at_sea_level
-refactor/jobs/submit_calc_rmse.sh calc_rmse_zonal.py air_pressure_at_sea_level
+python get_data/get_forecast_at_time.py 20260106T1200Z -e o-aa865
 ```
+Missing files are downloaded with `moo` into `<data_dir>/<run_id>/atmos_sample_02/<initialization>/`. Existing files are kept, and the script exits nonzero if any retrieval fails (for example during MASS outages).
 
-Outputs CSVs to `outputs/data/{sample_id}/{field}_rmse_global_by_init/` and `{field}_zonal_rmse_by_init/`.
+## RMSE Workflow
 
-### Step 2: Calculate Control Statistics
+Supported fields: `air_pressure_at_sea_level`, `air_temperature`, `10m_wind_speed`, `convective_rainfall_flux`.
 
-For normalized RMSE plots, compute control field spatial statistics (mean and std) per initialization:
-
-**Single initialization:**
+**1. Calculate** (single initialization or SBATCH batch):
 ```bash
-python refactor/calc/calc_ctrl_std.py air_pressure_at_sea_level --init 20251201T1200Z --lead-time 24
+python calc/calc_rmse_global.py air_pressure_at_sea_level --init 20251201T1200Z
+bash jobs/submit_calc_rmse.sh calc/calc_rmse_global.py air_pressure_at_sea_level
 ```
+`calc_rmse_zonal.py` and `calc_ctrl_std.py` (control mean/std for normalization) work the same way. `jobs/batch_calc.sh` lists common batches.
 
-**Batch via SBATCH:**
+**2. Plot:**
 ```bash
-refactor/jobs/submit_calc_rmse.sh calc_ctrl_std.py air_pressure_at_sea_level
+python plot/plot_rmse_field.py air_pressure_at_sea_level
+python plot/plot_rmse_all_fields.py
+python plot/plot_rmse_zonal.py air_temperature --init 20251201T1200Z --lead-time 24
 ```
+CSVs go to `outputs/data/{sample_id}/` and plots to `outputs/plots/{sample_id}/`. Check each script's `--help` for options.
 
-Outputs per-init CSVs to `outputs/data/{sample_id}/{field}_control_std_by_init/`. The plotting script automatically aggregates these by date when needed.
+## Field Difference Plots
 
-### Step 3: Plot Results
-
-**Global RMSE** (mean RMS across initializations by lead time):
+`plot_pressure.py`, `plot_air_temperature.py`, `plot_rainfall.py` and `plot_wind_speed.py` plot experiment-minus-control maps:
 ```bash
-python refactor/plot/plot_rmse_global.py air_pressure_at_sea_level
+python plot/plot_wind_speed.py -e o-aa865
+bash jobs/submit_plot_fields.sh plot/plot_wind_speed.py -e o-aa865
 ```
-Output: `outputs/plots/{sample_id}/{cube_name}_rmse_global.png`
+`jobs/batch_plot.sh` submits all experiments.
 
-**Normalized RMSE** (experiment RMSE / control spatial std, by date):
+## Tropical Cyclone Case Studies
+
+`plot/plot_tropical_cyclone.py` finds every forecast valid at one time (initialization = valid time minus lead; leads 24, 48, ..., 168 h), retrieves missing sample 02 files, and saves a three-panel figure per forecast: wind speed with streamlines, wind speed with vectors, and convective rainfall.
+
 ```bash
-python refactor/plot/plot_rmse_normalized.py air_pressure_at_sea_level --cycle 1200Z --lead-time 24
+python plot/plot_tropical_cyclone.py --case jenna -e o-aa865
+python plot/plot_tropical_cyclone.py 20260101T0000Z -e o-aa865   # global, no case
 ```
-Outputs: `{cube_name}_normalized_by_date_*.png` and `{cube_name}_normalized_overall_*.png`
 
-**Zonal profiles** (latitude cross-sections):
+- `-e` selects one run; the control (`o-aa562`) is an ordinary choice.
+- Valid times must be 00, 06, 12 or 18Z (UTC).
+- Cases in `config/trop_cyclone_config.py` define the name, valid time, region `(west, east, south, north)` and optional track.
+- A case with a `track` entry draws the full IBTrACS `LAT`/`LON` path as a dashed line, with a red star at the valid time. The valid time must exist exactly in the track; nothing is interpolated.
+- Output: `outputs/plots/<run_id>/atmos_sample_02/10m_wind_field/<case>/<valid>/<init>/<lead>/wind_rainfall.png`
+
+To add a cyclone, download IBTrACS data into `get_data/tropical_cyclone/`, then add its `file` and `sid` to the case.
+
+## HTML Viewers
+
+The builders use only the standard library and link to existing PNGs. Rebuild after adding new plot paths.
+
 ```bash
-python refactor/plot/plot_rmse_zonal.py air_temperature --init 20251201T1200Z --lead-time 24
+python build_global_forecast_site.py        # outputs/forecasts/
+python build_tropical_cyclone_site.py       # outputs/tropical_cyclones/
+python -m http.server 8000 --bind 127.0.0.1 --directory outputs
 ```
-Output: `outputs/plots/{sample_id}/zonal/{cube_name}_{init}_*.png`
 
-## Supported Fields
+Open `http://localhost:8000/forecasts/` or `http://localhost:8000/tropical_cyclones/`. On a remote VS Code session, forward port 8000. Serve `outputs/` itself, since pages reference sibling `plots/`.
 
-Defined in `config/rmse_config.py`:
-- `air_pressure_at_sea_level` – Sea-level pressure
-- `air_temperature` – Air temperature at 1.5m
-- `10m_wind_speed` – 10m wind speed
-- `convective_rainfall_flux` – Convective rainfall
+- **Global viewer**: field pages with lead-time buttons and an initialization selector.
+- **Cyclone viewer**: one page per case, with a slider across initialization times at the fixed valid time.
 
 ## Notes
 
-- **RMSE calculation**: Area-weighted spatial RMS difference (experiment vs control). Invalid/masked values excluded before computing.
-- **Normalized RMSE**: Experiment RMSE divided by control spatial standard deviation (error magnitude relative to natural variability).
-- **Zonal RMSE**: Per-latitude RMSE averaged over longitude.
-- **Lead times**: Fixed at 24, 48, 72, ..., 168 hours.
-- **Cycles**: 0000Z and 1200Z.
+- **RMSE**: area-weighted spatial RMS difference, with masked values excluded.
+- **Normalized RMSE**: experiment RMSE divided by control spatial standard deviation.
+- **Zonal RMSE**: per-latitude RMSE averaged over longitude.
+- **Rainfall**: convective rainfall flux, shown in mm/day in the cyclone plots.
