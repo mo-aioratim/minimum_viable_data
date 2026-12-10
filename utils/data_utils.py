@@ -245,11 +245,6 @@ def load_ibtracs_track(filename, storm_id, valid_time):
             time = datetime.strptime(row['ISO_TIME'].strip(), '%Y-%m-%d %H:%M:%S')
             latitude = float(row['LAT'].strip())
             longitude = float(row['LON'].strip())
-            if not (-90 <= latitude <= 90 and -180 <= longitude <= 180):
-                raise ValueError(
-                    f'Invalid IBTrACS position for {storm_id} at {time}: '
-                    f'{latitude}, {longitude}'
-                )
             points.append((time.replace(tzinfo=timezone.utc), latitude, longitude))
             track_types.add(row['TRACK_TYPE'].strip())
     if len(points) < 2:

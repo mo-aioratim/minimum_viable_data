@@ -1,4 +1,4 @@
-"""Plot one run's wind and convective rainfall forecasts sharing one valid time."""
+"""Plot one run's wind, sea-level pressure and rainfall at a shared valid time."""
 
 # From the repository root (UTC; automatically retrieves missing raw data):
 # python plot/plot_tropical_cyclone.py 20260101T0000Z -e o-aa865
@@ -83,6 +83,7 @@ def main():
             )
 
     wind_cfg = plot_config.get_wind_field_config()
+    pressure_cfg = plot_config.get_var_config('air_pressure_at_sea_level')
     rain_cfg = plot_config.get_var_config('convective_rainfall_flux')
     valid_id = args.valid_time.strftime('%Y%m%dT%H%MZ')
     out_dir = (
@@ -99,11 +100,15 @@ def main():
             x_wind = x_wind.intersection(**region)
             y_wind = y_wind.intersection(**region)
         speed = data_utils.extract_10m_wind_speed(x_wind, y_wind)
+        pressure = data_utils.load_forecast_field(
+            args.exp_id, date_id, time_id, pressure_cfg['cube_name'], units='hPa',
+        )
         rainfall = data_utils.load_forecast_field(
             args.exp_id, date_id, time_id, rain_cfg['cube_name'],
             units='kg m-2 s-1',
         ) * 86400
         if region is not None:
+            pressure = pressure.intersection(**region)
             rainfall = rainfall.intersection(**region)
         init_label = datetime.strptime(date_id, '%Y%m%dT%H%MZ').strftime('%d %b %Y %H:%M UTC')
         valid_label = args.valid_time.strftime('%d %b %Y %H:%M UTC')
@@ -117,7 +122,7 @@ def main():
         save_dir.mkdir(parents=True, exist_ok=True)
         panels = (
             (speed, wind_cfg, 'Wind speed + streamlines', 'streamlines'),
-            (speed, wind_cfg, 'Wind speed + wind vectors', 'vectors'),
+            (pressure, pressure_cfg, 'Sea-level pressure', None),
             (rainfall, rain_cfg, 'Convective rainfall', None),
         )
         fig = plt.figure(figsize=(20, 4.5), dpi=plot_config.dpi, layout='constrained')
@@ -150,15 +155,14 @@ def main():
                 gridlines.xlabel_style = {'size': plot_config.cbar_fontsize}
                 gridlines.ylabel_style = {'size': plot_config.cbar_fontsize}
                 ax.set_title(panel_title, fontsize=font_config.SUBTITLE_FONTSIZE, pad=5)
-                if column:
-                    cax = ax.inset_axes([1.03, 0, 0.035, 1])
-                    colorbar = fig.colorbar(
-                        mesh, cax=cax, orientation='vertical',
-                        boundaries=levels if plot_config.discrete_cbar else None,
-                        ticks=levels, spacing='uniform', extend='both',
-                    )
-                    colorbar.set_label(cfg['label'], fontsize=plot_config.cbar_fontsize)
-                    colorbar.ax.tick_params(labelsize=plot_config.cbar_fontsize, length=4)
+                cax = ax.inset_axes([1.03, 0, 0.035, 1])
+                colorbar = fig.colorbar(
+                    mesh, cax=cax, orientation='vertical',
+                    boundaries=levels if plot_config.discrete_cbar else None,
+                    ticks=levels, spacing='uniform', extend='both',
+                )
+                colorbar.set_label(cfg['label'], fontsize=plot_config.cbar_fontsize)
+                colorbar.ax.tick_params(labelsize=plot_config.cbar_fontsize, length=4)
             fig.suptitle(title, fontsize=font_config.SUBTITLE_FONTSIZE)
             fig.savefig(save_dir / 'wind_rainfall.png')
         finally:
