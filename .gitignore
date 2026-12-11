@@ -15,6 +15,10 @@
 !plot/**
 !utils/**
 
+# But ignore these files
+get_data/*.err
+get_data/*.out
+
 # Keep these files
 !forecast_dashboard.py
 !build_global_forecast_site.py
