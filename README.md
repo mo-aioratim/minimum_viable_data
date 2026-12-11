@@ -79,7 +79,7 @@ bash jobs/submit_plot_fields.sh plot/plot_wind_speed.py -e o-aa865
 
 ## Tropical Cyclone Case Studies
 
-`plot/plot_tropical_cyclone.py` finds every forecast valid at one time (initialization = valid time minus lead; leads 24, 48, ..., 168 h), retrieves missing sample 02 files, and saves a three-panel figure per forecast: wind speed with streamlines, wind speed with vectors, and convective rainfall.
+`plot/plot_tropical_cyclone.py` finds every forecast valid at one time (initialization = valid time minus lead; leads 24, 48, ..., 168 h), retrieves missing sample 02 files, and saves a three-panel figure per forecast: wind speed with streamlines, sea-level pressure (hPa), and convective rainfall.
 
 ```bash
 python plot/plot_tropical_cyclone.py --case jenna -e o-aa865
@@ -93,6 +93,12 @@ python plot/plot_tropical_cyclone.py 20260101T0000Z -e o-aa865   # global, no ca
 - Output: `outputs/plots/<run_id>/atmos_sample_02/10m_wind_field/<case>/<valid>/<init>/<lead>/wind_rainfall.png`
 
 To add a cyclone, download IBTrACS data into `get_data/tropical_cyclone/`, then add its `file` and `sid` to the case.
+
+Query a CSV for configuration-ready cases without changing the configuration:
+```bash
+python get_data/query_tropical_cyclones.py get_data/tropical_cyclone/ibtracs_last3years.csv 20251201 20260228
+```
+This selects the minimum US central pressure (`USA_PRES`) date within the inclusive range, uses its exact 12Z position, and suggests full-track bounds plus 5 degrees. Missing pressure or 12Z positions produce warnings.
 
 ## HTML Viewers
 
