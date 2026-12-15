@@ -53,6 +53,7 @@ def exist_complete(cycles_list=None, leads=None):
 
 def exist_in_date_range(start_date, end_date, cycles_list=None):
     """Return all initializations in date range that exist in any run."""
+    # This is a bit of an odd way of doing it, but it works for now: we check each folder's date against the range.
     if cycles_list is None:
         cycles_list = cycles
     
