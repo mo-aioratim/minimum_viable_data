@@ -51,6 +51,23 @@ def exist_complete(cycles_list=None, leads=None):
     return sorted(common) if common else []
 
 
+def exist_in_date_range(start_date, end_date, cycles_list=None):
+    """Return all initializations in date range that exist in any run."""
+    if cycles_list is None:
+        cycles_list = cycles
+    
+    inits = set()
+    for run_id in runs.values():
+        for cycle in cycles_list:
+            root = config.data_dir / run_id / config.sample_id
+            for folder in sorted(root.glob(f'????????T{cycle}')):
+                date = folder.name[:8]
+                if start_date <= date <= end_date:
+                    inits.add(folder.name)
+    
+    return sorted(inits) if inits else []
+
+
 def print_complete_summary(cycles_list=None, leads=None, verbose=False):
     """Print a summary of which initializations are complete across all runs."""
     if cycles_list is None:
