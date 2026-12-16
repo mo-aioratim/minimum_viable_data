@@ -67,7 +67,7 @@ def main():
     )
     args = parser.parse_args()
     site_dir = config.project_dir / 'outputs' / 'forecasts'
-    template = (Path(__file__).parent / 'globabl_forecast_viewer.html').read_text(encoding='utf-8')
+    template = (Path(__file__).parent / 'global_forecast_viewer.html').read_text(encoding='utf-8')
     site_dir.mkdir(parents=True, exist_ok=True)
     for index, (field_name, field_id) in enumerate(FIELDS.items()):
         data = collect_forecasts(args.sample, field_id, field_name, site_dir)
