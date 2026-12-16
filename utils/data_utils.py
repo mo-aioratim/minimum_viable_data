@@ -233,6 +233,7 @@ def load_ibtracs_track(filename, storm_id, valid_time):
 
     points = []
     track_types = set()
+    usa_pres_at_valid = None
     with Path(filename).open(newline='', encoding='utf-8-sig') as source:
         reader = csv.DictReader(source)
         required = {'SID', 'ISO_TIME', 'LAT', 'LON', 'TRACK_TYPE'}
@@ -263,10 +264,21 @@ def load_ibtracs_track(filename, storm_id, valid_time):
             f'track spans {points[0][0].isoformat()} to {points[-1][0].isoformat()}. '
             'No interpolation is applied.'
         )
+    with Path(filename).open(newline='', encoding='utf-8-sig') as source:
+        reader = csv.DictReader(source)
+        for row in reader:
+            if row['SID'].strip() == storm_id:
+                time = datetime.strptime(row['ISO_TIME'].strip(), '%Y-%m-%d %H:%M:%S')
+                if time.replace(tzinfo=timezone.utc) == target:
+                    usa_pres_str = row.get('USA_PRES', '').strip()
+                    if usa_pres_str and usa_pres_str != '-999':
+                        usa_pres_at_valid = float(usa_pres_str)
+                    break
     provisional = any('PROVISIONAL' in status.upper() for status in track_types)
     return {
         'latitudes': [point[1] for point in points],
         'longitudes': [point[2] for point in points],
         'position': (position[1], position[2]),
+        'usa_pres': usa_pres_at_valid,
         'label': 'IBTrACS provisional track' if provisional else 'IBTrACS track',
     }

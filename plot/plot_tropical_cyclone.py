@@ -10,6 +10,8 @@ import subprocess
 import sys
 from datetime import datetime
 from pathlib import Path
+import numpy as np
+import matplotlib.patheffects as path_effects
 
 import matplotlib
 matplotlib.use('Agg')
@@ -163,6 +165,22 @@ def main():
                 )
                 colorbar.set_label(cfg['label'], fontsize=plot_config.cbar_fontsize)
                 colorbar.ax.tick_params(labelsize=plot_config.cbar_fontsize, length=4)
+
+                # Label the minimum pressure and USA_PRES on the map
+                if column == 1 and cube is pressure:  # Pressure panel only
+                    min_idx = np.unravel_index(np.argmin(pressure.data), pressure.data.shape)
+                    min_lat = pressure.coord('latitude').points[min_idx[0]]
+                    min_lon = pressure.coord('longitude').points[min_idx[1]]
+                    min_val = pressure.data[min_idx]
+                    ax.plot(min_lon, min_lat, 'w*', markersize=5, transform=ccrs.PlateCarree(), zorder=5)
+                    text = ax.text(min_lon, min_lat - 1, f'{min_val:.0f} hPa', transform=ccrs.PlateCarree(), 
+                            fontsize=8, ha='center', color='white')
+                    text.set_path_effects([path_effects.Stroke(linewidth=2, foreground='black'), path_effects.Normal()])
+                    if track is not None and track.get('usa_pres') is not None:
+                        text2 = ax.text(track['position'][1], track['position'][0]+1, f"{track['usa_pres']:.0f} hPa", 
+                                transform=ccrs.PlateCarree(), fontsize=8, ha='center', color='white')
+                        text2.set_path_effects([path_effects.Stroke(linewidth=2, foreground='black'), path_effects.Normal()])
+    
             fig.suptitle(title, fontsize=font_config.SUBTITLE_FONTSIZE)
             fig.savefig(save_dir / 'wind_rainfall.png')
         finally:

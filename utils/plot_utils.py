@@ -9,6 +9,7 @@ from matplotlib.colors import BoundaryNorm, Normalize
 import cartopy.crs as ccrs
 import iris.plot as iplt
 import numpy as np
+import matplotlib.patheffects as path_effects
 
 sys.path.insert(0, str(Path(__file__).parent.parent.parent))
 from config import config, plot_config, font_config
@@ -90,7 +91,6 @@ def draw_wind_overlay(ax, x_wind, y_wind, overlay, cfg):
 
 def draw_cyclone_track(ax, track):
     """Overlay a reference track and mark its position at the plot valid time."""
-    import matplotlib.patheffects as path_effects
 
     line, = ax.plot(
         track['longitudes'], track['latitudes'], transform=ccrs.Geodetic(),
@@ -105,6 +105,10 @@ def draw_cyclone_track(ax, track):
         marker='*', markersize=11, markerfacecolor='red', markeredgecolor='white',
         markeredgewidth=0.8, zorder=6, label='Position at valid time',
     )
+    # if track.get('usa_pres') is not None:
+    #     text = ax.text(longitude, latitude - 1.5, f"{track['usa_pres']:.0f} hPa", 
+    #             transform=ccrs.PlateCarree(), fontsize=8, ha='center', color='white')
+    #     text.set_path_effects([path_effects.Stroke(linewidth=2, foreground='black'), path_effects.Normal()])
     ax.legend(handles=[line, marker], loc='upper left', fontsize=7, framealpha=0.85)
 
 
