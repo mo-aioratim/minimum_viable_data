@@ -170,7 +170,7 @@ def main():
         
         mean_rmse = compute_mean_rmse(rmse_data)
         
-        output_dir = config.plot_root / 'plots' / config.sample_id / f'{field_name.replace("_", "")}_rmse_overall_{args.measure}'
+        output_dir = config.plot_root / 'plots' / 'rmse' / f'{field_name}_rmse_overall_{args.measure}'
         plot_overall(field_name, mean_rmse, all_experiments, args.measure, rmse_label, output_dir)
 
 

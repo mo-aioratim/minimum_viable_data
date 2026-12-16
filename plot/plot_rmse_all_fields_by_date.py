@@ -178,7 +178,7 @@ def main():
     end_date = rmse_config.PLOT_DATE_RANGE_END
     lead_times = rmse_config.PLOT_LEAD_TIMES
     
-    output_dir = config.plot_root / 'plots' / config.sample_id / 'all_fields_rmse_by_date_normalized'
+    output_dir = config.plot_root / 'plots' / 'rmse' / 'all_fields_rmse_by_date_normalized'
     
     print('Processing all fields combined...', flush=True)
     for lead_time in lead_times:

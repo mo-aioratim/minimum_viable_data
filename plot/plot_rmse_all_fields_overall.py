@@ -145,7 +145,7 @@ def main():
     rmse_data = load_rmse_data_all_fields(start_date, end_date)
     mean_rmse = compute_mean_rmse(rmse_data)
     
-    output_dir = config.plot_root / 'plots' / config.sample_id / 'all_fields_rmse_overall_normalized'
+    output_dir = config.plot_root / 'plots' / 'rmse' / 'all_fields_rmse_overall_normalized'
     plot_overall(mean_rmse, all_experiments, output_dir)
 
 

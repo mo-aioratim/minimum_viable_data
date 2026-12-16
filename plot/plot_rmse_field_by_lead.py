@@ -130,7 +130,7 @@ def main():
         rmse_data = load_rmse_data(field_name, start_date, end_date)
         mean_rmse_by_lead = compute_mean_rmse_by_lead(rmse_data)
         
-        output_dir = config.plot_root / 'plots' / config.sample_id / f'{field_name.replace("_", "")}_rmse_by_lead'
+        output_dir = config.plot_root / 'plots' / 'rmse' / f'{field_name}_rmse_by_lead'
         plot_by_lead(field_name, mean_rmse_by_lead, all_experiments, rmse_label, output_dir)
 
 

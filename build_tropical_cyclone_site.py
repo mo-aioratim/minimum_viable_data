@@ -61,7 +61,7 @@ def main():
     cases = trop_cyclone_config.CASES
     if not cases:
         raise ValueError('No tropical cyclone cases configured')
-    site_dir = config.project_dir / 'outputs' / 'tropical_cyclones'
+    site_dir = config.project_dir / 'outputs' / 'html' / 'tropical_cyclones'
     template = (Path(__file__).parent / 'tropical_cyclone_viewer.html').read_text(encoding='utf-8')
     site_dir.mkdir(parents=True, exist_ok=True)
     for index, (case_id, case) in enumerate(cases.items()):

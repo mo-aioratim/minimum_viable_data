@@ -66,7 +66,7 @@ def main():
         help='Plot sample to display (default: %(default)s)',
     )
     args = parser.parse_args()
-    site_dir = config.project_dir / 'outputs' / 'forecasts'
+    site_dir = config.project_dir / 'outputs' / 'html' / 'forecasts'
     template = (Path(__file__).parent / 'global_forecast_viewer.html').read_text(encoding='utf-8')
     site_dir.mkdir(parents=True, exist_ok=True)
     for index, (field_name, field_id) in enumerate(FIELDS.items()):

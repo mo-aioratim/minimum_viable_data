@@ -195,7 +195,7 @@ def main():
             rmse_label = rmse_label.replace(' RMSE', '').replace(' (hPa)', '').replace(' (K)', '').replace(' (mm/day)', '').replace(' (m/s)', '')
             rmse_label = f'{rmse_label} normalized RMSE'
         
-        output_dir = config.plot_root / 'plots' / config.sample_id / f'{field_name.replace("_", "")}_rmse_by_date_{args.measure}'
+        output_dir = config.plot_root / 'plots' / 'rmse' / f'{field_name}_rmse_by_date_{args.measure}'
         
         for lead_time in lead_times:
             print(f'  Lead time T+{lead_time}h...', flush=True)
