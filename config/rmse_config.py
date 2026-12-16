@@ -84,3 +84,16 @@ def get_field_config(field_name):
         raise ValueError(f"Unknown field: {field_name}. Available: {list(FIELDS.keys())}")
     return FIELDS[field_name]
 
+
+# Plotting configuration
+
+FIELDS_TO_PLOT = list(FIELDS.keys())
+
+# Cycles and lead times for plotting
+PLOT_CYCLES = ['0000Z', '1200Z']
+PLOT_LEAD_TIMES = [24, 48, 72, 96, 120, 144, 168]
+
+# Date ranges for plotting (YYYYMMDD format)
+PLOT_DATE_RANGE_START = '20251202'  # Dec 2, 2025
+PLOT_DATE_RANGE_END = '20251231'    # Feb 28, 2026
+
