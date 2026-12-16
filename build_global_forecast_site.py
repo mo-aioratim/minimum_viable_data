@@ -3,7 +3,7 @@
 # From the repository root:
 # python build_global_forecast_site.py
 # python -m http.server 8000 --bind 127.0.0.1 --directory outputs
-# Open http://localhost:8000/forecasts/ (Ctrl+C stops the server).
+# Open http://localhost:8000/html/forecasts/ (Ctrl+C stops the server).
 # In remote VS Code, forward port 8000 using the Ports panel.
 # Uses config.sample_id; override with --sample SAMPLE. Rebuild after adding plots.
 

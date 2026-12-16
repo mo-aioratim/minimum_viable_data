@@ -3,7 +3,7 @@
 # From the repository root:
 # python build_tropical_cyclone_site.py
 # python -m http.server 8000 --bind 127.0.0.1 --directory outputs
-# Open http://localhost:8000/tropical_cyclones/ (Ctrl+C stops the server).
+# Open http://localhost:8000/html/tropical_cyclones/ (Ctrl+C stops the server).
 # In remote VS Code, forward port 8000 using the Ports panel.
 
 import html
