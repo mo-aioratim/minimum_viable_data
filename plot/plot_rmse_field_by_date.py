@@ -112,7 +112,7 @@ def plot_rmse_by_date(field_name, lead_time, rmse_data, all_experiments, measure
     plot_utils.plot_rmse_by_date_bars(ax, all_dates, rmse_data, all_experiments)
     
     x = np.arange(len(all_dates))
-    ax.set_xticks(x, labels=all_dates, rotation=45, ha='right', fontsize=9)
+    ax.set_xticks(x[::3], labels=all_dates[::3], rotation=45, ha='right', fontsize=9)
     ax.set_xlabel('Initialization date', fontsize=10)
     ax.set_ylabel(rmse_label, fontsize=10)
     ax.set_axisbelow(True)
