@@ -6,6 +6,8 @@ from datetime import datetime, timedelta
 import numpy as np
 import iris
 import iris.util
+import iris.analysis
+import iris.coord_systems
 
 sys.path.insert(0, str(Path(__file__).parent.parent.parent))
 from config import config
@@ -42,34 +44,28 @@ def prepare_atmos_cube(cube, units=None):
     return cube
 
 
+def _load_cube_with_stash(run_id, date_id, time_id, cube_name, stash):
+    filename = forecast_file(run_id, date_id, time_id)
+    for cube in iris.load(str(filename), cube_name):
+        if cube.attributes.get('STASH', '') == stash:
+            return cube
+    raise ValueError(f'Could not find {cube_name} with STASH={stash} in {filename}')
+
+
 def load_air_temperature_1p5m(run_id, date_id, time_id):
     """Load air temperature at 1.5m (m01s03i236) from forecast file."""
-    filename = forecast_file(run_id, date_id, time_id)
-    cubes = iris.load(str(filename), 'air_temperature')
-    for c in cubes:
-        if c.attributes.get('STASH', '') == 'm01s03i236':
-            return c
-    raise ValueError(f"Could not find air_temperature with STASH=m01s03i236 in {filename}")
+    return _load_cube_with_stash(run_id, date_id, time_id, 'air_temperature', 'm01s03i236')
 
 
 def load_x_wind_10m(run_id, date_id, time_id):
     """Load x wind at 10m (m01s03i225) from forecast file."""
-    filename = forecast_file(run_id, date_id, time_id)
-    cubes = iris.load(str(filename), 'x_wind')
-    for c in cubes:
-        if c.attributes.get('STASH', '') == 'm01s03i225':
-            return c
-    raise ValueError(f"Could not find x_wind with STASH=m01s03i225 in {filename}")
+    return _load_cube_with_stash(run_id, date_id, time_id, 'x_wind', 'm01s03i225')
 
 
 def load_y_wind_10m(run_id, date_id, time_id):
     """Load y wind at 10m (m01s03i226) from forecast file."""
-    filename = forecast_file(run_id, date_id, time_id)
-    cubes = iris.load(str(filename), 'y_wind')
-    for c in cubes:
-        if c.attributes.get('STASH', '') == 'm01s03i226':
-            return c
-    raise ValueError(f"Could not find y_wind with STASH=m01s03i226 in {filename}")
+    return _load_cube_with_stash(run_id, date_id, time_id, 'y_wind', 'm01s03i226')
+
 
 def extract_10m_wind_speed(x_wind_cube, y_wind_cube):
     x = prepare_atmos_cube(x_wind_cube)
@@ -140,7 +136,7 @@ def parse_forecast_valid_time(value):
 
 
 def find_all_forecasts_for_time(target_datetime):
-    """Return all 28 (initialization, padded lead) pairs, shortest lead first."""
+    """Return all 7S (initialization, padded lead) pairs, shortest lead first."""
     target = parse_forecast_valid_time(target_datetime.isoformat())
     return [
         ((target - timedelta(hours=lead)).strftime('%Y%m%dT%H%MZ'), f'{lead:03d}')
@@ -182,8 +178,6 @@ def load_forecast_field(run_id, date_id, time_id, cube_name, stash=None, units=N
 
 def prepare_wind_components(x_wind_cube, y_wind_cube):
     """Put geographic 10m winds on a shared latitude/longitude grid in m/s."""
-    import iris.analysis
-    import iris.coord_systems
 
     components = []
     for cube in (x_wind_cube, y_wind_cube):
@@ -233,6 +227,7 @@ def load_ibtracs_track(filename, storm_id, valid_time):
 
     points = []
     track_types = set()
+    usa_pres_by_time = {}
     usa_pres_at_valid = None
     with Path(filename).open(newline='', encoding='utf-8-sig') as source:
         reader = csv.DictReader(source)
@@ -246,8 +241,10 @@ def load_ibtracs_track(filename, storm_id, valid_time):
             time = datetime.strptime(row['ISO_TIME'].strip(), '%Y-%m-%d %H:%M:%S')
             latitude = float(row['LAT'].strip())
             longitude = float(row['LON'].strip())
-            points.append((time.replace(tzinfo=timezone.utc), latitude, longitude))
+            time = time.replace(tzinfo=timezone.utc)
+            points.append((time, latitude, longitude))
             track_types.add(row['TRACK_TYPE'].strip())
+            usa_pres_by_time[time] = row.get('USA_PRES', '')
     if len(points) < 2:
         raise ValueError(f'Expected at least two IBTrACS positions for {storm_id} in {filename}')
     points.sort()
@@ -264,16 +261,9 @@ def load_ibtracs_track(filename, storm_id, valid_time):
             f'track spans {points[0][0].isoformat()} to {points[-1][0].isoformat()}. '
             'No interpolation is applied.'
         )
-    with Path(filename).open(newline='', encoding='utf-8-sig') as source:
-        reader = csv.DictReader(source)
-        for row in reader:
-            if row['SID'].strip() == storm_id:
-                time = datetime.strptime(row['ISO_TIME'].strip(), '%Y-%m-%d %H:%M:%S')
-                if time.replace(tzinfo=timezone.utc) == target:
-                    usa_pres_str = row.get('USA_PRES', '').strip()
-                    if usa_pres_str and usa_pres_str != '-999':
-                        usa_pres_at_valid = float(usa_pres_str)
-                    break
+    usa_pres_str = usa_pres_by_time[position[0]].strip()
+    if usa_pres_str and usa_pres_str != '-999':
+        usa_pres_at_valid = float(usa_pres_str)
     provisional = any('PROVISIONAL' in status.upper() for status in track_types)
     return {
         'latitudes': [point[1] for point in points],

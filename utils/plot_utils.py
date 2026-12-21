@@ -112,53 +112,6 @@ def draw_cyclone_track(ax, track):
     ax.legend(handles=[line, marker], loc='upper left', fontsize=7, framealpha=0.85)
 
 
-def save_wind_field_comparison(
-    x_ctrl, y_ctrl, x_exp, y_exp, cfg, title, path, overlay='streamlines',
-):
-    """Save speed shading with wind or component-difference overlays."""
-    from utils import data_utils
-
-    if overlay not in ('streamlines', 'vectors'):
-        raise ValueError(f'Unknown wind overlay: {overlay}')
-    speed_ctrl = data_utils.extract_10m_wind_speed(x_ctrl, y_ctrl)
-    speed_exp = data_utils.extract_10m_wind_speed(x_exp, y_exp)
-    panels = (
-        (speed_ctrl, x_ctrl, y_ctrl, 'Control', False),
-        (speed_exp, x_exp, y_exp, 'Experiment', False),
-        (
-            speed_exp - speed_ctrl, x_exp - x_ctrl, y_exp - y_ctrl,
-            'Experiment - Control\n(overlay: component difference)', True,
-        ),
-    )
-    fig = plt.figure(figsize=(20, 4.5), dpi=dpi, layout='constrained')
-    grid = fig.add_gridspec(1, 3, wspace=0.02)
-    try:
-        for column, (speed, x_wind, y_wind, panel_title, difference) in enumerate(panels):
-            prefix = 'diff_' if difference else ''
-            levels = cfg[f'{prefix}levels']
-            cmap = plt.get_cmap(cfg[f'{prefix}cmap'])
-            norm = BoundaryNorm(levels, cmap.N) if discrete_cbar else Normalize(levels[0], levels[-1])
-            ax = fig.add_subplot(grid[0, column], projection=ccrs.PlateCarree())
-            mesh = iplt.pcolormesh(speed, axes=ax, cmap=cmap, norm=norm)
-            ax.set_global()
-            draw_wind_overlay(ax, x_wind, y_wind, overlay, cfg)
-            ax.coastlines(resolution='50m', linewidth=0.25)
-            ax.set_title(panel_title, fontsize=font_config.SUBTITLE_FONTSIZE, pad=5)
-            if column:
-                cax = ax.inset_axes([1.03, 0, 0.035, 1])
-                colorbar = fig.colorbar(
-                    mesh, cax=cax, orientation='vertical',
-                    boundaries=levels if discrete_cbar else None,
-                    ticks=levels, spacing='uniform', extend='both',
-                )
-                colorbar.set_label(cfg[f'{prefix}label'], fontsize=cbar_fontsize)
-                colorbar.ax.tick_params(labelsize=cbar_fontsize, length=4)
-        fig.suptitle(f'{title} | {overlay.capitalize()}', fontsize=font_config.SUBTITLE_FONTSIZE)
-        fig.savefig(path)
-    finally:
-        plt.close(fig)
-
-
 # RMSE Plotting Utilities
 
 def get_experiment_colors(exp_names):
