@@ -5,6 +5,7 @@ import argparse
 import csv
 import sys
 from pathlib import Path
+import iris.analysis as ia
 
 import numpy as np
 
@@ -52,10 +53,17 @@ def compute_zonal_rmse_for_field(field_name, init):
                     exp_field = extract(exp_cube)
                 
                 # Compute RMSE per latitude (averaged over longitude)
-                diff = exp_field.data - ctrl_field.data
-                lat_rmse = np.sqrt(np.nanmean(diff ** 2, axis=1))
-                lat_spread = np.nanstd(diff, axis=1)
-                
+                # diff = exp_field.data - ctrl_field.data
+                # lat_rmse = np.sqrt(np.nanmean(diff ** 2, axis=1))
+                # lat_spread = np.nanstd(diff, axis=1)
+
+                diff = exp_field - ctrl_field
+                lat_rmse_cube = diff.collapsed('longitude', ia.RMS)
+                lat_spread_cube = diff.collapsed('longitude', ia.STD_DEV)
+
+                lat_rmse = lat_rmse_cube.data
+                lat_spread = lat_spread_cube.data
+
                 rows_by_lead[lead][exp_name] = (lat_rmse, lat_spread)
             except Exception as e:
                 print(f'    Error loading {exp_name}: {e}', flush=True)
@@ -76,7 +84,8 @@ def compute_zonal_rmse_for_field(field_name, init):
             if not exp_data:
                 continue
             # Get latitudes from control field (all experiments have same latitudes and shape)
-            lats = ctrl_field.coord('latitude').points
+            # lats = ctrl_field.coord('latitude').points
+            lats = diff.coord('latitude').points
             
             for lat_idx, lat in enumerate(lats):
                 row = [init, lead, lat]
