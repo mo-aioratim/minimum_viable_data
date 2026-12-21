@@ -1,6 +1,8 @@
 """Plotting utilities."""
 
+import csv
 import sys
+from datetime import datetime
 from pathlib import Path
 
 import matplotlib.pyplot as plt
@@ -11,7 +13,7 @@ import numpy as np
 import matplotlib.patheffects as path_effects
 
 sys.path.insert(0, str(Path(__file__).parent.parent.parent))
-from config import config, plot_config, font_config
+from config import config, plot_config, font_config, rmse_config
 
 
 dpi = plot_config.dpi
@@ -122,6 +124,43 @@ def get_experiment_colors(exp_names):
     }
 
 
+def last_complete_csv_date(exp_name):
+    """Return the last date (YYYYMMDD) in the plot range with RMSE for every plot lead time in every field."""
+    start_date = rmse_config.PLOT_DATE_RANGE_START
+    end_date = rmse_config.PLOT_DATE_RANGE_END
+    required_leads = set(rmse_config.PLOT_LEAD_TIMES)
+    complete = None
+    for field_name in rmse_config.FIELDS_TO_PLOT:
+        cube_name = rmse_config.get_field_config(field_name)['cube_name']
+        input_dir = config.plot_root / 'data' / config.sample_id / f'{cube_name}_rmse_global_by_init'
+        inits = set()
+        for csv_file in input_dir.glob('????????T*.csv'):
+            if not (start_date <= csv_file.stem[:8] <= end_date):
+                continue
+            with open(csv_file, 'r', newline='') as f:
+                leads = {
+                    int(row['lead_time_hours']) for row in csv.DictReader(f)
+                    if row['experiment'] == exp_name
+                }
+            if required_leads <= leads:
+                inits.add(csv_file.stem)
+        complete = inits if complete is None else complete & inits
+    return max(complete)[:8] if complete else None
+
+
+def get_experiment_labels(exp_names):
+    """Return display labels, adding the last complete data date for partial experiments."""
+    labels = {}
+    for name in exp_names:
+        labels[name] = name
+        if name in rmse_config.PARTIAL_EXPERIMENTS:
+            last_date = last_complete_csv_date(name)
+            if last_date:
+                last = datetime.strptime(last_date, '%Y%m%d').strftime('%d %b %Y')
+                labels[name] = f'{name} (data to {last})'
+    return labels
+
+
 def calculate_bar_widths(values, max_width=0.6, min_width=0.25):
     """Calculate bar widths inversely proportional to absolute value."""
     abs_vals = np.array([abs(v) if not np.isnan(v) else 0 for v in values])
@@ -176,6 +215,7 @@ def plot_rmse_overall_bars(
     names = [name for name, _ in sorted_experiments]
     values = [value for _, value in sorted_experiments]
     colors = get_experiment_colors(exp_names)
+    labels = get_experiment_labels(names)
 
     x = np.arange(len(names))
     ax.bar(
@@ -183,7 +223,7 @@ def plot_rmse_overall_bars(
         color=[colors[name] for name in names],
         edgecolor='black', linewidth=0.5,
     )
-    ax.set_xticks(x, labels=names, rotation=45, ha='right', fontsize=10)
+    ax.set_xticks(x, labels=[labels[name] for name in names], rotation=45, ha='right', fontsize=10)
     ax.set_ylabel(rmse_label, fontsize=10)
     ax.set_axisbelow(True)
     ax.grid(axis='y', alpha=0.3)

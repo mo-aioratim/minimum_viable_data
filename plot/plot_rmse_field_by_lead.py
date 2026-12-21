@@ -81,6 +81,7 @@ def plot_by_lead(field_name, mean_rmse_by_lead, all_experiments, rmse_label, out
         return
     
     colors = plot_utils.get_experiment_colors(all_experiments)
+    labels = plot_utils.get_experiment_labels(all_experiments)
     
     fig, ax = plt.subplots(figsize=(10, 5), dpi=100, layout='constrained')
     
@@ -91,7 +92,7 @@ def plot_by_lead(field_name, mean_rmse_by_lead, all_experiments, rmse_label, out
     for i, exp_name in enumerate(all_experiments):
         values = [mean_rmse_by_lead.get(exp_name, {}).get(lead, np.nan) for lead in lead_times]
         offset = (i - (n_exps - 1) / 2) * width
-        ax.bar(x + offset, values, width, label=exp_name, color=colors[exp_name], 
+        ax.bar(x + offset, values, width, label=labels[exp_name], color=colors[exp_name], 
                edgecolor='black', linewidth=0.5)
     
     ax.set_xticks(x, labels=[str(lead) for lead in lead_times])

@@ -272,3 +272,30 @@ def load_ibtracs_track(filename, storm_id, valid_time):
         'usa_pres': usa_pres_at_valid,
         'label': 'IBTrACS provisional track' if provisional else 'IBTrACS track',
     }
+
+# Simpler version
+
+# def load_ibtracs_track(filename, storm_id, valid_time):
+#     """Load an IBTrACS track and the position/pressure at an exact UTC valid time."""
+#     with Path(filename).open(newline='', encoding='utf-8-sig') as source:
+#         rows = [row for row in csv.DictReader(source) if row['SID'].strip() == storm_id]
+
+#     # IBTrACS ISO_TIME is naive UTC, so compare against a naive UTC target.
+#     target = valid_time
+#     if target.tzinfo is not None:
+#         target = target.astimezone(timezone.utc).replace(tzinfo=None)
+
+#     times = [datetime.strptime(row['ISO_TIME'].strip(), '%Y-%m-%d %H:%M:%S') for row in rows]
+#     if target not in times:
+#         raise ValueError(f'No exact IBTrACS position for {storm_id} at {target} in {filename}')
+#     match = rows[times.index(target)]
+
+#     pressure = match['USA_PRES'].strip()
+#     provisional = any('PROVISIONAL' in row['TRACK_TYPE'].upper() for row in rows)
+#     return {
+#         'latitudes': [float(row['LAT']) for row in rows],
+#         'longitudes': [float(row['LON']) for row in rows],
+#         'position': (float(match['LAT']), float(match['LON'])),
+#         'usa_pres': float(pressure) if pressure not in ('', '-999') else None,
+#         'label': 'IBTrACS provisional track' if provisional else 'IBTrACS track',
+#     }

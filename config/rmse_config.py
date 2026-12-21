@@ -94,5 +94,9 @@ PLOT_CYCLES = ['0000Z', '1200Z']
 PLOT_LEAD_TIMES = [24, 48, 72, 96, 120, 144, 168]
 
 # Date ranges for plotting (YYYYMMDD format)
-PLOT_DATE_RANGE_START = '20251202'  # Dec 2, 2025
-PLOT_DATE_RANGE_END = '20251231'    # Feb 28, 2026
+PLOT_DATE_RANGE_START = '20251202'  
+PLOT_DATE_RANGE_END = '20260228'  
+
+# Experiments with data for only part of the date range. Their overall and by-lead
+# plot labels show the last date with complete RMSE data within the plot date range.
+PARTIAL_EXPERIMENTS = ['Sondes']
