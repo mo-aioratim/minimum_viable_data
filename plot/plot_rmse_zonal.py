@@ -16,9 +16,6 @@ from config import config, plot_config, rmse_config, font_config
 from utils import plot_utils
 
 
-COLORS_OI = ['#E69F00', '#56B4E9', '#009E73', '#F0E442', '#0072B2', '#D55E00']
-
-
 def read_zonal_rmse(field_name, init, cycle, lead_time):
     """Return latitudes and {experiment: rmse array} for one init at one lead time."""
     field_config = rmse_config.get_field_config(field_name)
@@ -59,8 +56,9 @@ def plot_zonal(field_name, init, cycle, lead_time):
 
     fig, ax = plt.subplots(figsize=(6, 6), dpi=plot_config.dpi, layout='constrained')
     exp_names = list(config.experiments.keys())
-    for i, (name, values) in enumerate(rmse.items()):
-        ax.plot(values, lats, label=name, color=COLORS_OI[i % len(COLORS_OI)], linewidth=1.5)
+    colors = plot_utils.get_experiment_colors(exp_names)
+    for name, values in rmse.items():
+        ax.plot(values, lats, label=name, color=colors[name], linewidth=1.5)
 
     if zonal_xlim:
         ax.set_xlim(zonal_xlim)

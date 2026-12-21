@@ -21,22 +21,8 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
 from config import config, trop_cyclone_config
-from utils import data_utils
+from utils import data_utils, plot_utils
 import iris
-
-
-COLORS = ['#E69F00', '#56B4E9', '#009E73', '#F0E442', '#0072B2', '#D55E00']
-
-
-# def get_experiment_colors(names):
-#     """Return consistent color map for experiment names."""
-#     return {name: COLORS[i % len(COLORS)] for i, name in enumerate(names)}
-
-def get_experiment_colors(names):
-    """Return consistent color map for experiment names."""
-    color_map = {name: 'black' if name == 'Control' else COLORS[i % len(COLORS)] 
-                 for i, name in enumerate(names)}
-    return color_map
 
 
 def distance_km(lat1, lon1, lat2, lon2):
@@ -187,7 +173,7 @@ def plot_pressure_min_by_lead(case_key, case_info, pressure_data, observed_pres,
         return
     
     print(f'  Generating plot...', flush=True)
-    colors = get_experiment_colors(list(all_experiments.keys()))
+    colors = plot_utils.get_experiment_colors(list(all_experiments.keys()))
     lead_times = sorted([lead for exp_data in pressure_data.values() for lead in exp_data.keys()])
     
     if not lead_times:

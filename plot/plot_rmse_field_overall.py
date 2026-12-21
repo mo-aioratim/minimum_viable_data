@@ -21,14 +21,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
 from config import config, rmse_config
-
-
-COLORS = ['#E69F00', '#56B4E9', '#009E73', '#F0E442', '#0072B2', '#D55E00']
-
-
-def get_experiment_colors(names):
-    """Return consistent color map for experiment names."""
-    return {name: COLORS[i % len(COLORS)] for i, name in enumerate(names)}
+from utils import plot_utils
 
 
 def load_rmse_data(field_name, start_date, end_date):
@@ -114,29 +107,11 @@ def plot_overall(field_name, mean_rmse, all_experiments, measure, rmse_label, ou
         print(f'  No data for {field_name}', flush=True)
         return
     
-    # Sort by value (descending for raw, ascending for normalized)
-    sorted_exps = sorted(mean_rmse.items(), key=lambda x: x[1], reverse=(measure == 'raw'))
-    exp_names = [exp for exp, _ in sorted_exps]
-    values = [val for _, val in sorted_exps]
-    
-    colors = get_experiment_colors(all_experiments)
-    bar_colors = [colors[exp] for exp in exp_names]
-    
     fig, ax = plt.subplots(figsize=(8, 5), dpi=100, layout='constrained')
-    
-    x = np.arange(len(exp_names))
-    ax.bar(x, values, 0.6, color=bar_colors, edgecolor='black', linewidth=0.5)
-    
-    ax.set_xticks(x, labels=exp_names, rotation=45, ha='right', fontsize=10)
-    ax.set_ylabel(rmse_label, fontsize=10)
-    ax.set_axisbelow(True)
-    ax.grid(axis='y', alpha=0.3)
-    
-    ax.set_title(rmse_label, fontsize=11, fontweight='semibold')
-    
-    # Add value labels on bars
-    for i, (exp, val) in enumerate(zip(exp_names, values)):
-        ax.text(i, val, f'{val:.3f}', ha='center', va='bottom', fontsize=9)
+    plot_utils.plot_rmse_overall_bars(
+        ax, mean_rmse, all_experiments, rmse_label, rmse_label,
+        reverse=measure == 'raw',
+    )
     
     output_dir.mkdir(parents=True, exist_ok=True)
     output_file = output_dir / 'overall.png'

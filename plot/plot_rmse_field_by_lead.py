@@ -19,14 +19,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
 from config import config, rmse_config
-
-
-COLORS = ['#E69F00', '#56B4E9', '#009E73', '#F0E442', '#0072B2', '#D55E00']
-
-
-def get_experiment_colors(names):
-    """Return consistent color map for experiment names."""
-    return {name: COLORS[i % len(COLORS)] for i, name in enumerate(names)}
+from utils import plot_utils
 
 
 def load_rmse_data(field_name, start_date, end_date):
@@ -87,7 +80,7 @@ def plot_by_lead(field_name, mean_rmse_by_lead, all_experiments, rmse_label, out
         print(f'  No data for {field_name}', flush=True)
         return
     
-    colors = get_experiment_colors(all_experiments)
+    colors = plot_utils.get_experiment_colors(all_experiments)
     
     fig, ax = plt.subplots(figsize=(10, 5), dpi=100, layout='constrained')
     

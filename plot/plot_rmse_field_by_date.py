@@ -21,32 +21,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
 from config import config, rmse_config
-
-COLORS = ['#E69F00', '#56B4E9', '#009E73', '#F0E442', '#0072B2', '#D55E00']
-
-def calculate_bar_widths(values, max_width=0.6, min_width=0.25):
-    """Calculate bar widths inversely proportional to absolute value.
-    Smallest absolute value gets max_width, largest gets min_width."""
-    abs_vals = np.array([abs(v) if not np.isnan(v) else 0 for v in values])
-    max_abs = np.max(abs_vals) if np.max(abs_vals) > 0 else 1.0
-    min_abs = np.min(abs_vals[abs_vals > 0]) if np.any(abs_vals > 0) else max_abs
-    
-    # Invert: smallest value gets max_width, largest gets min_width
-    widths = []
-    for v in abs_vals:
-        if v == 0 or np.isnan(v):
-            w = max_width
-        else:
-            # Interpolate from max_width down to min_width based on value
-            frac = (v - min_abs) / (max_abs - min_abs) if max_abs > min_abs else 0
-            w = max_width - frac * (max_width - min_width)
-        widths.append(w)
-    return np.array(widths)
-
-
-def get_experiment_colors(names):
-    """Return consistent color map for experiment names."""
-    return {name: COLORS[i % len(COLORS)] for i, name in enumerate(names)}
+from utils import plot_utils
 
 
 def load_rmse_data(field_name, lead_time, start_date, end_date):
@@ -132,31 +107,11 @@ def plot_rmse_by_date(field_name, lead_time, rmse_data, all_experiments, measure
         return
     
     all_dates = sorted(rmse_data.keys())
-    colors = get_experiment_colors(all_experiments)
     
     fig, ax = plt.subplots(figsize=(14, 5), dpi=100, layout='constrained')
+    plot_utils.plot_rmse_by_date_bars(ax, all_dates, rmse_data, all_experiments)
     
     x = np.arange(len(all_dates))
-    labels_added = set()
-    
-    for date_idx, date in enumerate(all_dates):
-        # Get values for this date, sorted by absolute value (largest first)
-        date_exps = [(name, rmse_data[date].get(name, np.nan)) for name in all_experiments]
-        date_exps.sort(key=lambda x: abs(x[1]) if not np.isnan(x[1]) else 0, reverse=True)
-        
-        values = [v for _, v in date_exps]
-        widths = calculate_bar_widths(values)
-        
-        # Plot with increasing zorder so larger bars appear behind
-        for zorder, ((name, value), width) in enumerate(zip(date_exps, widths)):
-            if np.isnan(value):
-                continue
-            label = name if name not in labels_added else ""
-            ax.bar([date_idx], [value], width, label=label, 
-                   color=colors[name], edgecolor='black', linewidth=0.5, zorder=zorder)
-            if name not in labels_added:
-                labels_added.add(name)
-    
     ax.set_xticks(x, labels=all_dates, rotation=45, ha='right', fontsize=9)
     ax.set_xlabel('Initialization date', fontsize=10)
     ax.set_ylabel(rmse_label, fontsize=10)

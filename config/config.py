@@ -2,6 +2,7 @@ from pathlib import Path
 
 
 ctrl_id = 'o-aa562'
+
 experiments = {
 	'No Observations': 'o-aa864',
 	'GPSRO': 'o-aa865',
@@ -16,7 +17,7 @@ dashboard_experiments = {
 	'ATMS': 'o-aa866',
 	'ATOVS': 'o-aa867',
 	'Sondes': 'o-aa868',
-	'Comparison (RMSE)': 'comparison',
+	# 'Comparison (RMSE)': 'comparison',
 }
 
 data_dir = Path('/data/scratch/a.ioratimuba/mvd_experiments')

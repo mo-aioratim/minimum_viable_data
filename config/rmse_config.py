@@ -96,4 +96,3 @@ PLOT_LEAD_TIMES = [24, 48, 72, 96, 120, 144, 168]
 # Date ranges for plotting (YYYYMMDD format)
 PLOT_DATE_RANGE_START = '20251202'  # Dec 2, 2025
 PLOT_DATE_RANGE_END = '20251231'    # Feb 28, 2026
-

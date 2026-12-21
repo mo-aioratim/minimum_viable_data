@@ -2,7 +2,6 @@
 
 import sys
 from pathlib import Path
-import csv
 
 import matplotlib.pyplot as plt
 from matplotlib.colors import BoundaryNorm, Normalize
@@ -115,138 +114,23 @@ def draw_cyclone_track(ax, track):
 # RMSE Plotting Utilities
 
 def get_experiment_colors(exp_names):
-    """Return consistent color map for experiment names."""
+    """Return consistent colors, using black for the control experiment."""
     colors_oi = ['#E69F00', '#56B4E9', '#009E73', '#F0E442', '#0072B2', '#D55E00']
-    return {name: colors_oi[i % len(colors_oi)] for i, name in enumerate(exp_names)}
+    return {
+        name: 'black' if name == 'Control' else colors_oi[i % len(colors_oi)]
+        for i, name in enumerate(exp_names)
+    }
 
 
-def load_rmse_by_init(cube_name, lead_time=None):
-    """Load all RMSE by-init CSVs and return aggregated data.
-    
-    Returns dict: {exp_name: {date: {lead_time: [rmse_values]}} or {date: rmse_value}}
-    If lead_time is specified, filters to that lead time and stores single values.
-    """
-    rmse_dir = config.plot_root / 'data' / config.sample_id / f'{cube_name}_rmse_global_by_init'
-    
-    if not rmse_dir.exists():
-        raise FileNotFoundError(f'No RMSE data found in {rmse_dir}')
-    
-    exp_names = list(config.experiments.keys())
-    
-    if lead_time is None:
-        # Load all lead times, return nested dict
-        data = {name: {} for name in exp_names}
-        
-        for csv_file in sorted(rmse_dir.glob('*.csv')):
-            with open(csv_file, 'r', newline='') as f:
-                reader = csv.DictReader(f)
-                for row in reader:
-                    exp_name = row['experiment']
-                    date = row['initialization'][:8]
-                    lead = int(row['lead_time_hours'])
-                    rmse = float(row['rmse'])
-                    
-                    if exp_name not in data:
-                        data[exp_name] = {}
-                    if date not in data[exp_name]:
-                        data[exp_name][date] = {}
-                    if lead not in data[exp_name][date]:
-                        data[exp_name][date][lead] = []
-                    
-                    data[exp_name][date][lead].append(rmse)
-        return data
-    else:
-        # Load specific lead time, return flat dict
-        data = {name: {} for name in exp_names}
-        
-        for csv_file in sorted(rmse_dir.glob('*.csv')):
-            with open(csv_file, 'r', newline='') as f:
-                reader = csv.DictReader(f)
-                for row in reader:
-                    if int(row['lead_time_hours']) == lead_time:
-                        exp_name = row['experiment']
-                        date = row['initialization'][:8]
-                        rmse = float(row['rmse'])
-                        
-                        if exp_name not in data:
-                            data[exp_name] = {}
-                        if date not in data[exp_name]:
-                            data[exp_name][date] = []
-                        
-                        data[exp_name][date].append(rmse)
-        
-        return data
-
-
-def load_ctrl_std(cube_name, lead_time):
-    """Load control standard deviation for a given lead time.
-    
-    Returns dict: {date: (mean, std)} where std is used for normalization.
-    """
-    ctrl_std_dir = config.plot_root / 'data' / config.sample_id / f'{cube_name}_control_std_by_init_lead{lead_time:03d}'
-    
-    if not ctrl_std_dir.exists():
-        raise FileNotFoundError(f'No control std data found in {ctrl_std_dir}')
-    
-    ctrl_data = {}
-    
-    for csv_file in sorted(ctrl_std_dir.glob('*.csv')):
-        with open(csv_file, 'r', newline='') as f:
-            reader = csv.DictReader(f)
-            for row in reader:
-                date = row['date']
-                mean = float(row['spatial_mean'])
-                std = float(row['spatial_std'])
-                
-                if date not in ctrl_data:
-                    ctrl_data[date] = []
-                ctrl_data[date].append((mean, std))
-    
-    # Aggregate by date (average the values across initializations)
-    aggregated = {}
-    for date, values in ctrl_data.items():
-        means = [v[0] for v in values]
-        stds = [v[1] for v in values]
-        aggregated[date] = (np.mean(means), np.mean(stds))
-    
-    return aggregated
-
-
-def normalize_rmse(rmse_data, ctrl_std_data, norm_type='std'):
-    """Normalize RMSE by control standard deviation.
-    
-    Args:
-        rmse_data: dict with structure {exp_name: {date: [values]}}
-        ctrl_std_data: dict with structure {date: (mean, std)}
-        norm_type: 'std' to divide by std, 'mean' to divide by mean
-    
-    Returns:
-        dict with same structure as rmse_data, but normalized
-    """
-    exp_names = list(rmse_data.keys())
-    norm_idx = 1 if norm_type == 'std' else 0
-    
-    normalized = {name: {} for name in exp_names}
-    
-    for exp_name in exp_names:
-        for date, rmse_values in rmse_data[exp_name].items():
-            if date in ctrl_std_data:
-                norm_val = ctrl_std_data[date][norm_idx]
-                if norm_val > 0:
-                    normalized[exp_name][date] = [v / norm_val for v in rmse_values]
-    
-    return normalized
-
-
-def calculate_bar_widths(values, max_width=0.3, min_width=0.25):
+def calculate_bar_widths(values, max_width=0.6, min_width=0.25):
     """Calculate bar widths inversely proportional to absolute value."""
-    abs_vals = np.array([abs(v) if v else 0 for v in values])
+    abs_vals = np.array([abs(v) if not np.isnan(v) else 0 for v in values])
     max_abs = np.max(abs_vals) if np.max(abs_vals) > 0 else 1.0
     min_abs = np.min(abs_vals[abs_vals > 0]) if np.any(abs_vals > 0) else max_abs
     
     widths = []
     for v in abs_vals:
-        if v == 0:
+        if v == 0 or np.isnan(v):
             w = max_width
         else:
             frac = (v - min_abs) / (max_abs - min_abs) if max_abs > min_abs else 0
@@ -255,51 +139,55 @@ def calculate_bar_widths(values, max_width=0.3, min_width=0.25):
     return np.array(widths)
 
 
-def plot_by_date_bars(ax, all_dates, measure_by_date, exp_names, measure_label):
-    """Plot bars grouped by date, sorted by value within each date."""
+def plot_rmse_by_date_bars(ax, all_dates, rmse_by_date, exp_names):
+    """Draw overlapping experiment bars for each initialization date."""
     colors = get_experiment_colors(exp_names)
-    x = np.arange(len(all_dates))
-    max_width = 0.6
-    
     labels_added = set()
+
     for date_idx, date in enumerate(all_dates):
-        date_exps = [(name, np.mean(measure_by_date[name].get(date, [0]))) for name in exp_names]
-        date_exps.sort(key=lambda x: abs(x[1]) if x[1] else 0, reverse=True)
-        
-        values = [v for _, v in date_exps]
-        widths = calculate_bar_widths(values, max_width)
-        
-        for zorder, ((name, value), width) in enumerate(zip(date_exps, widths)):
-            label = name if name not in labels_added else ""
-            ax.bar([date_idx], [value], width, label=label, alpha=1.0, 
-                   color=colors[name], edgecolor='black', linewidth=0.5, zorder=zorder)
-            if name not in labels_added:
-                labels_added.add(name)
-    
-    ax.set_xticks(x, labels=all_dates, rotation=45, ha='right')
-    font_config.apply_xlabel(ax, 'Date (YYYYMMDD)')
-    font_config.apply_ylabel(ax, measure_label)
-    ax.set_axisbelow(True)
-    ax.grid(axis='y', alpha=0.3)
-    font_config.apply_legend(ax, loc='upper left', frameon=False)
-    font_config.apply_tick_labels(ax)
+        date_experiments = [
+            (name, rmse_by_date[date].get(name, np.nan))
+            for name in exp_names
+        ]
+        date_experiments.sort(
+            key=lambda item: abs(item[1]) if not np.isnan(item[1]) else 0,
+            reverse=True,
+        )
+        widths = calculate_bar_widths([value for _, value in date_experiments])
+
+        for zorder, ((name, value), width) in enumerate(zip(date_experiments, widths)):
+            if np.isnan(value):
+                continue
+            label = name if name not in labels_added else ''
+            ax.bar(
+                [date_idx], [value], width, label=label, color=colors[name],
+                edgecolor='black', linewidth=0.5, zorder=zorder,
+            )
+            labels_added.add(name)
 
 
-def plot_by_lead_time_bars(ax, all_lead_times, measure_by_lead_time, exp_names, measure_label):
-    """Plot bars side-by-side by lead time."""
+def plot_rmse_overall_bars(
+    ax, mean_rmse, exp_names, rmse_label, title, reverse=False,
+):
+    """Draw a sorted overall RMSE bar chart with experiment value labels."""
+    sorted_experiments = sorted(
+        mean_rmse.items(), key=lambda item: item[1], reverse=reverse,
+    )
+    names = [name for name, _ in sorted_experiments]
+    values = [value for _, value in sorted_experiments]
     colors = get_experiment_colors(exp_names)
-    x = np.arange(len(all_lead_times))
-    width = 0.8 / len(exp_names)
-    
-    for i, name in enumerate(exp_names):
-        values = [np.mean(measure_by_lead_time[name].get(lead, [0])) for lead in all_lead_times]
-        ax.bar(x + (i - (len(exp_names) - 1) / 2) * width, values, width, label=name, color=colors[name])
-    
-    ax.set_xticks(x, labels=[str(lead) for lead in all_lead_times])
-    font_config.apply_xlabel(ax, 'Forecast hour')
-    font_config.apply_ylabel(ax, measure_label)
-    ax.set_ylim(bottom=0)
+
+    x = np.arange(len(names))
+    ax.bar(
+        x, values, 0.6,
+        color=[colors[name] for name in names],
+        edgecolor='black', linewidth=0.5,
+    )
+    ax.set_xticks(x, labels=names, rotation=45, ha='right', fontsize=10)
+    ax.set_ylabel(rmse_label, fontsize=10)
     ax.set_axisbelow(True)
     ax.grid(axis='y', alpha=0.3)
-    font_config.apply_legend(ax, fontsize=8)
-    font_config.apply_tick_labels(ax)
+    ax.set_title(title, fontsize=11, fontweight='semibold')
+
+    for i, (name, value) in enumerate(sorted_experiments):
+        ax.text(i, value, f'{value:.3f}', ha='center', va='bottom', fontsize=9)
