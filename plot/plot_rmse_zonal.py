@@ -1,27 +1,35 @@
 #!/usr/bin/env python
-"""Plot zonal RMSE profiles from pre-computed CSVs."""
+"""Plot one initialization's zonal RMSE profile from a pre-computed CSV.
 
+Example usage:
+    python plot/plot_rmse_zonal.py air_temperature --init 20251201T1200Z --lead-time 24
+"""
+
+import argparse
+import csv
 import sys
 from pathlib import Path
-import csv
-import argparse
 
 import matplotlib
 matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 import numpy as np
 
-sys.path.insert(0, str(Path(__file__).parent.parent.parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from config import config, plot_config, rmse_config, font_config
 from utils import plot_utils
 
 
-def read_zonal_rmse(field_name, init, cycle, lead_time):
+def read_zonal_rmse(field_name, init, lead_time):
     """Return latitudes and {experiment: rmse array} for one init at one lead time."""
     field_config = rmse_config.get_field_config(field_name)
     cube_name = field_config['cube_name']
     exp_names = list(config.experiments.keys())
     csv_file = config.plot_root / 'data' / config.sample_id / f'{cube_name}_zonal_rmse_by_init' / f'{init}.csv'
+    if not csv_file.is_file():
+        raise FileNotFoundError(
+            f'Missing {csv_file}; run calc/calc_rmse_zonal.py {field_name} --init {init} first'
+        )
 
     lats = []
     rmse = {name: [] for name in exp_names}
@@ -36,22 +44,17 @@ def read_zonal_rmse(field_name, init, cycle, lead_time):
     return np.array(lats), {name: np.array(v) for name, v in rmse.items()}
 
 
-def plot_zonal(field_name, init, cycle, lead_time):
+def plot_zonal(field_name, init, lead_time):
     """Plot zonal RMSE for one initialization at one lead time."""
     field_config = rmse_config.get_field_config(field_name)
     cube_name = field_config['cube_name']
     rmse_label = field_config['rmse_label']
     
-    # Get zonal xlim from plot_config if available
-    if hasattr(plot_config, 'VARIABLES') and field_name in plot_config.VARIABLES:
-        var_config = plot_config.VARIABLES[field_name]
-        zonal_xlim = var_config.get('zonal_rmse_xlim', None)
-    else:
-        zonal_xlim = None
+    zonal_xlim = plot_config.VARIABLES.get(field_name, {}).get('zonal_rmse_xlim')
 
-    lats, rmse = read_zonal_rmse(field_name, init, cycle, lead_time)
+    lats, rmse = read_zonal_rmse(field_name, init, lead_time)
     if len(lats) == 0:
-        print(f'No data for {init} {cycle} lead {lead_time}h', flush=True)
+        print(f'No data for {init} lead {lead_time}h', flush=True)
         return
 
     fig, ax = plt.subplots(figsize=(6, 6), dpi=plot_config.dpi, layout='constrained')
@@ -72,7 +75,7 @@ def plot_zonal(field_name, init, cycle, lead_time):
     font_config.apply_legend(ax, loc='best', frameon=False)
     font_config.apply_tick_labels(ax)
 
-    output_file = config.plot_root / 'plots' / config.sample_id / 'zonal' / f'{cube_name}_{init}_c{cycle}_t{lead_time:03d}.png'
+    output_file = config.plot_root / 'plots' / config.sample_id / 'zonal' / f'{cube_name}_{init}_t{lead_time:03d}.png'
     output_file.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(output_file)
     plt.close(fig)
@@ -81,14 +84,13 @@ def plot_zonal(field_name, init, cycle, lead_time):
 
 def main():
     parser = argparse.ArgumentParser(description='Plot zonal RMSE for one initialization and lead time')
-    parser.add_argument('field', help='Field name')
+    parser.add_argument('field', choices=rmse_config.FIELDS, help='Field name')
     parser.add_argument('--init', required=True, help='Initialization (e.g., 20251201T1200Z)')
-    parser.add_argument('--cycle', default='1200Z', help='Cycle (default: 1200Z)')
     parser.add_argument('--lead-time', type=int, default=24, help='Lead time in hours (default: 24)')
     args = parser.parse_args()
     
     rmse_config.get_field_config(args.field)
-    plot_zonal(args.field, args.init, args.cycle, args.lead_time)
+    plot_zonal(args.field, args.init, args.lead_time)
 
 
 if __name__ == '__main__':
