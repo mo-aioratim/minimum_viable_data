@@ -28,7 +28,7 @@ def main():
     gridlines.top_labels = False
     gridlines.right_labels = False
 
-    for case in trop_cyclone_config.CASES.values():
+    for case in trop_cyclone_config.ALL_CASES.values():
         valid_time = data_utils.parse_forecast_valid_time(case['valid_time'])
         track = data_utils.load_ibtracs_track(
             config.project_dir / case['track']['file'], case['track']['sid'], valid_time,

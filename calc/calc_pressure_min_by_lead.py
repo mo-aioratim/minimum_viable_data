@@ -2,7 +2,8 @@
 """Save cyclone minimum pressures and distances by experiment and lead time.
 
 Read retrieved atmos_sample_02 forecasts and IBTrACS observations, then write one
-CSV per configured cyclone case. Rerunning replaces the selected cases' CSVs.
+CSV per configured cyclone case from CASES and CASES_START. Existing CSVs are
+skipped; delete a case's CSV before running to recalculate it.
 
 Example usage:
     python calc/calc_pressure_min_by_lead.py
@@ -120,13 +121,13 @@ def compute_pressure_data_for_cyclone(case_key, case_info, all_experiments):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
-        '--case', choices=trop_cyclone_config.CASES,
-        help='Calculate one configured cyclone; omit to calculate all cases',
+        '--case', choices=trop_cyclone_config.ALL_CASES,
+        help='Calculate one configured cyclone from either set; omit to calculate both sets',
     )
     args = parser.parse_args()
     cases = (
-        [(args.case, trop_cyclone_config.CASES[args.case])]
-        if args.case is not None else list(trop_cyclone_config.CASES.items())
+        [(args.case, trop_cyclone_config.ALL_CASES[args.case])]
+        if args.case is not None else list(trop_cyclone_config.ALL_CASES.items())
     )
     output_dir = config.plot_root / 'data' / 'atmos_sample_02' / 'pressure_min_by_lead'
     output_dir.mkdir(parents=True, exist_ok=True)
@@ -138,10 +139,13 @@ def main():
     for case_idx, (case_key, case_info) in enumerate(cases, start=1):
         start = time.time()
         print(f'[{case_idx}/{len(cases)}] Processing {case_key}...', flush=True)
+        output_file = output_dir / f'{case_key}.csv'
+        if output_file.is_file():
+            print(f'  Skipping existing CSV: {output_file}', flush=True)
+            continue
         rows = compute_pressure_data_for_cyclone(
             case_key, case_info, trop_cyclone_config.EXPERIMENTS,
         )
-        output_file = output_dir / f'{case_key}.csv'
         with output_file.open('w', newline='') as destination:
             writer = csv.DictWriter(destination, fieldnames=columns)
             writer.writeheader()

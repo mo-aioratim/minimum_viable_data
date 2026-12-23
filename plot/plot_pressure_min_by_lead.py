@@ -1,7 +1,9 @@
 #!/usr/bin/env python
 """Plot minimum pressure difference (forecast - observed) vs lead time for tropical cyclones.
 
-Plot one selected cyclone, or average all configured cases when no case is supplied.
+Plot one selected cyclone, or average configured cases when no case is supplied.
+CASES_START is averaged separately from CASES, with 'start_' prefixed to all
+three first-day average plot filenames. CASES retains the original filenames.
 The top panel shows signed pressure difference and the bottom panel shows distance
 (km) from the observed cyclone location to the predicted minimum location.
 Missing forecasts are excluded from the averages at each experiment and lead time.
@@ -176,7 +178,7 @@ def plot_pressure_min_by_lead(case_key, case_info, pressure_data, observed_pres,
     if percentages:
         font_config.apply_ylabel(ax1, f'% within +/-{pressure_threshold} hPa')
         ax1.set_ylim(0, 100)
-        title = 'Percentage of available cyclone cases within thresholds'
+        title = case_name
     font_config.apply_title(ax1, title)
     
     font_config.apply_xlabel(ax2, 'Lead time (hours)')
@@ -205,7 +207,7 @@ def plot_pressure_min_by_lead(case_key, case_info, pressure_data, observed_pres,
     print(f'  Saved {output_file}', flush=True)
 
 
-def plot_joint_percentage_by_lead(mean_data, all_experiments, output_dir):
+def plot_joint_percentage_by_lead(mean_data, all_experiments, output_dir, prefix=''):
     """Plot the percentage of paired cases satisfying both thresholds."""
     lead_times = sorted({lead for exp_data in mean_data.values() for lead in exp_data})
     if not lead_times:
@@ -228,7 +230,8 @@ def plot_joint_percentage_by_lead(mean_data, all_experiments, output_dir):
             )
 
     font_config.apply_title(
-        ax, f'Cyclone cases within +/-{pressure_threshold} hPa and 0-{distance_threshold} km',
+        ax, f'{"First recorded day: " if prefix else ""}'
+        f'Cyclone cases within +/-{pressure_threshold} hPa and 0-{distance_threshold} km',
     )
     font_config.apply_xlabel(ax, 'Lead time (hours)')
     font_config.apply_ylabel(ax, '% satisfying both thresholds')
@@ -239,7 +242,7 @@ def plot_joint_percentage_by_lead(mean_data, all_experiments, output_dir):
     ax.grid(True, alpha=0.3)
 
     output_dir.mkdir(parents=True, exist_ok=True)
-    output_file = output_dir / 'average_pressure_min_joint_percentage.png'
+    output_file = output_dir / f'{prefix}average_pressure_min_joint_percentage.png'
     fig.savefig(output_file, dpi=100)
     plt.close(fig)
     print(f'  Saved {output_file}', flush=True)
@@ -250,8 +253,8 @@ def main():
 
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
-        '--case', choices=trop_cyclone_config.CASES,
-        help='Plot one configured cyclone; omit to average all configured cases',
+        '--case', choices=trop_cyclone_config.ALL_CASES,
+        help='Plot one configured cyclone; omit for separate minimum-pressure and first-day averages',
     )
     args = parser.parse_args()
     
@@ -259,10 +262,10 @@ def main():
     output_base = config.project_dir / 'outputs' / 'plots' / 'pressure_min_by_lead'
     
     cyclones = (
-        [(args.case, trop_cyclone_config.CASES[args.case])]
-        if args.case is not None else list(trop_cyclone_config.CASES.items())
+        [(args.case, trop_cyclone_config.ALL_CASES[args.case])]
+        if args.case is not None else list(trop_cyclone_config.ALL_CASES.items())
     )
-    case_results = []
+    case_results = {'': [], 'start_': []}
     
     for case_idx, (case_key, case_info) in enumerate(cyclones, 1):
         start = time.time()
@@ -281,28 +284,34 @@ def main():
             plot_pressure_min_by_lead(case_key, case_info, pressure_data, observed_pres,
                                       all_experiments, output_dir)
         else:
-            case_results.append(result)
+            prefix = 'start_' if case_key in trop_cyclone_config.CASES_START else ''
+            case_results[prefix].append(result)
         
         elapsed = time.time() - start
         print(f'  Time: {elapsed:.1f}s\n', flush=True)
 
     if args.case is None:
-        if not case_results:
+        if not any(case_results.values()):
             print('No saved cases available to average', flush=True)
             return
-        mean_data = compute_mean_pressure_data(case_results, all_experiments)
-        plot_pressure_min_by_lead(
-            'average', {'name': 'Mean across configured cyclone cases'},
-            mean_data, None, all_experiments, output_base / 'average',
-        )
-        plot_pressure_min_by_lead(
-            'average', {'name': 'Percentage of cyclone cases within thresholds'},
-            mean_data, None, all_experiments, output_base / 'average',
-            percentages=True,
-        )
-        plot_joint_percentage_by_lead(
-            mean_data, all_experiments, output_base / 'average',
-        )
+        for prefix, results in case_results.items():
+            if not results:
+                continue
+            mean_data = compute_mean_pressure_data(results, all_experiments)
+            title_prefix = 'First recorded day: ' if prefix else ''
+            plot_pressure_min_by_lead(
+                f'{prefix}average', {'name': f'{title_prefix}Mean across configured cyclone cases'},
+                mean_data, None, all_experiments, output_base / 'average',
+            )
+            plot_pressure_min_by_lead(
+                f'{prefix}average',
+                {'name': f'{title_prefix}Percentage of available cyclone cases within thresholds'},
+                mean_data, None, all_experiments, output_base / 'average',
+                percentages=True,
+            )
+            plot_joint_percentage_by_lead(
+                mean_data, all_experiments, output_base / 'average', prefix=prefix,
+            )
 
 
 if __name__ == '__main__':

@@ -58,7 +58,7 @@ def collect_case(case_id, case, site_dir):
 
 
 def main():
-    cases = trop_cyclone_config.CASES
+    cases = trop_cyclone_config.ALL_CASES
     if not cases:
         raise ValueError('No tropical cyclone cases configured')
     site_dir = config.project_dir / 'outputs' / 'html' / 'tropical_cyclones'

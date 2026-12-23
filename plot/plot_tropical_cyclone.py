@@ -32,7 +32,7 @@ def main():
         help='UTC valid time; overrides the configured time when --case is used',
     )
     parser.add_argument(
-        '--case', choices=trop_cyclone_config.CASES,
+        '--case', choices=trop_cyclone_config.ALL_CASES,
         help='Use a configured tropical cyclone region and valid time',
     )
     parser.add_argument(
@@ -40,7 +40,7 @@ def main():
         help='Run ID to plot (use o-aa562 for control)',
     )
     args = parser.parse_args()
-    case = trop_cyclone_config.CASES[args.case] if args.case is not None else None
+    case = trop_cyclone_config.ALL_CASES[args.case] if args.case is not None else None
     if args.valid_time is None:
         if case is None:
             parser.error('Provide a UTC valid_time or select --case')

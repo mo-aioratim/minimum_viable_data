@@ -3,7 +3,7 @@
 # From the repository root:
 # python get_data/query_tropical_cyclones.py get_data/tropical_cyclone/ibtracs_last3years.csv 20251208 20260228
 # python get_data/query_tropical_cyclones.py get_data/tropical_cyclone/ibtracs_last3years.csv 20251208 20260228 --selection first_day
-# Add --selection first_day to select 12Z on each cyclone's first recorded day.
+# Add --selection first_day to select each cyclone's earliest 12Z USA_PRES record.
 
 import argparse
 import csv
@@ -19,12 +19,13 @@ def query_ibtracs_cases(filename, start_date, end_date, selection='min_pressure'
     """Return CASES-style entries for storms with records in an inclusive date range.
 
     Dates use YYYYMMDD. By default, select the earliest minimum USA_PRES record
-    within the range. With selection='first_day', select the actual first recorded
-    date, including only storms that began within the range, without requiring
-    usable pressure. Both modes require an exact 12Z position on the selected
-    date; unavailable cases are skipped with a warning. Extents cover the complete
-    CSV track plus five degrees; IBTrACS LAT/LON are used as given.
+    within the range. With selection='first_day', select the earliest 12Z record
+    with usable USA_PRES across the CSV, including the storm only if that date is
+    within the range. Both modes require usable USA_PRES at the selected exact
+    12Z valid time; unavailable cases are skipped with a warning. Extents cover
+    the complete CSV track plus five degrees; IBTrACS LAT/LON are used as given.
     Intensities are IBTrACS reference values, not forecast intensities.
+    First-day case keys end in '_start' to keep their outputs separate.
     """
     if selection not in ('min_pressure', 'first_day'):
         raise ValueError(f'Unknown selection: {selection}; use min_pressure or first_day')
@@ -42,9 +43,7 @@ def query_ibtracs_cases(filename, start_date, end_date, selection='min_pressure'
     storms = {}
     with filename.open(newline='', encoding='utf-8-sig') as source:
         reader = csv.DictReader(source)
-        required = {'SID', 'NAME', 'ISO_TIME', 'LAT', 'LON', 'TRACK_TYPE'}
-        if selection == 'min_pressure':
-            required.add('USA_PRES')
+        required = {'SID', 'NAME', 'ISO_TIME', 'LAT', 'LON', 'TRACK_TYPE', 'USA_PRES'}
         missing = required - set(reader.fieldnames or [])
         if missing:
             raise ValueError(f'Missing IBTrACS columns in {filename}: {sorted(missing)}')
@@ -58,30 +57,42 @@ def query_ibtracs_cases(filename, start_date, end_date, selection='min_pressure'
     cases = {}
     for sid, records in sorted(storms.items()):
         records.sort(key=lambda record: record[0])
+        in_range = [record for record in records if start <= record[0].date() <= end]
+        if not in_range:
+            continue
         if selection == 'first_day':
-            selected_date = records[0][0].date()
+            candidates = [record for record in records if record[0].time() == time(12)]
+        else:
+            candidates = in_range
+        if not candidates:
+            if selection == 'first_day':
+                warnings.warn(f'Skipping {sid}: no exact 12Z IBTrACS records.')
+            continue
+        pressures = []
+        for timestamp, row in candidates:
+            value = row['USA_PRES'].strip()
+            if not value or value == '-999':
+                continue
+            pressure = float(value)
+            if not math.isfinite(pressure) or pressure <= 0:
+                raise ValueError(f'Invalid USA_PRES for {sid} at {timestamp}: {value}')
+            pressures.append((pressure, timestamp))
+        if not pressures:
+            context = 'at 12Z in the CSV' if selection == 'first_day' else 'in the date range'
+            warnings.warn(f'Skipping {sid}: no usable USA_PRES {context}.')
+            continue
+        if selection == 'first_day':
+            selected_date = pressures[0][1].date()
             if not start <= selected_date <= end:
                 continue
         else:
-            in_range = [record for record in records if start <= record[0].date() <= end]
-            if not in_range:
-                continue
-            pressures = []
-            for timestamp, row in in_range:
-                value = row['USA_PRES'].strip()
-                if not value or value == '-999':
-                    continue
-                pressure = float(value)
-                if not math.isfinite(pressure) or pressure <= 0:
-                    raise ValueError(f'Invalid USA_PRES for {sid} at {timestamp}: {value}')
-                pressures.append((pressure, timestamp))
-            if not pressures:
-                warnings.warn(f'Skipping {sid}: no usable USA_PRES in the date range.')
-                continue
             selected_date = min(pressures, key=lambda item: item[0])[1].date()
         valid_time = datetime.combine(selected_date, time(12))
         if not any(timestamp == valid_time for timestamp, _ in records):
             warnings.warn(f'Skipping {sid}: no exact IBTrACS position at {valid_time} UTC.')
+            continue
+        if not any(timestamp == valid_time for _, timestamp in pressures):
+            warnings.warn(f'Skipping {sid}: no usable USA_PRES at {valid_time} UTC.')
             continue
         if len(records) < 2 or len({timestamp for timestamp, _ in records}) != len(records):
             raise ValueError(f'Expected at least two unique track timestamps for {sid}')
@@ -102,8 +113,10 @@ def query_ibtracs_cases(filename, start_date, end_date, selection='min_pressure'
         ]
         name = names[0].title() if names else sid
         key = re.sub(r'[^a-z0-9]+', '_', name.lower()).strip('_')
-        if key in cases:
+        suffix = '_start' if selection == 'first_day' else ''
+        if f'{key}{suffix}' in cases:
             key = f'{key}_{sid.lower()}'
+        key += suffix
         cases[key] = {
             'name': f'Tropical Cyclone {name}',
             'valid_time': valid_time.strftime('%Y%m%dT%H%MZ'),
@@ -125,7 +138,7 @@ def main():
         '--selection', choices=['min_pressure', 'first_day'], default='min_pressure',
         help=(
             'Select 12Z on the day of minimum USA_PRES within the range (default), '
-            'or the first recorded day for storms beginning within the range'
+            'or the earliest 12Z record with usable USA_PRES if its date is within the range'
         ),
     )
     args = parser.parse_args()
