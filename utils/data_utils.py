@@ -151,8 +151,8 @@ def forecast_file_for_sample(run_id, date_id, time_id, sample='atmos_sample_02')
 
 
 def find_forecast_file(run_id, date_id, time_id):
-    """Find a nonempty forecast file in atmos_sample_02 only."""
-    filename = forecast_file_for_sample(run_id, date_id, time_id, 'atmos_sample_02')
+    """Find a nonempty forecast file in atmos_sample_01 only."""
+    filename = forecast_file_for_sample(run_id, date_id, time_id, 'atmos_sample_01')
     if filename.is_file() and filename.stat().st_size:
         return filename
     return None
